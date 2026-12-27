@@ -80,7 +80,7 @@ const llmCard = {
   fn: `(order) => order.items.length`,
 };
 
-const uiPolicy = { allowClasses: ["card", "title"], scope: ".llm-slot" };
+const uiPolicy = { allowClasses: ["card", "title"], scope: ".llm-slot" } as const;
 const inspection = inspectPureUi(llmCard, uiPolicy);
 if (!inspection.changed) {
   const verified = parsePureUi<(order: { items: unknown[] }) => number>(llmCard, uiPolicy);

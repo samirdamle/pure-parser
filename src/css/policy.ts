@@ -2,7 +2,8 @@ import { PureParseError } from "../errors";
 
 export type PureCssAtRule = "media" | "supports" | "container" | "keyframes";
 
-export type CssClassAllowlist = boolean | string[] | RegExp | ((className: string) => boolean);
+export type CssClassAllowlist =
+  boolean | readonly string[] | RegExp | ((className: string) => boolean);
 
 export interface PureCssLimits {
   /** Maximum input CSS length in UTF-16 code units (default: 50_000) */
@@ -271,9 +272,8 @@ export function buildCssClassPredicate(
   if (!allowClasses || allowClasses === true) {
     return allowClasses === true ? () => true : null;
   }
-  if (Array.isArray(allowClasses)) {
-    const allowedSet = new Set(allowClasses);
-    return (className) => allowedSet.has(className);
+  if (typeof allowClasses === "function") {
+    return allowClasses;
   }
   if (allowClasses instanceof RegExp) {
     const pattern = allowClasses;
@@ -282,7 +282,8 @@ export function buildCssClassPredicate(
       return pattern.test(className);
     };
   }
-  return allowClasses;
+  const allowedSet = new Set(allowClasses);
+  return (className) => allowedSet.has(className);
 }
 
 export function decodeCssEscapes(input: string): string {

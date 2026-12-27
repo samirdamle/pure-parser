@@ -3,7 +3,7 @@ import sanitizeHtml from "sanitize-html";
 import { PureParseError } from "./errors";
 
 export type ClassAllowlist =
-  boolean | string[] | RegExp | ((className: string, tag: string) => boolean);
+  boolean | readonly string[] | RegExp | ((className: string, tag: string) => boolean);
 
 export interface PureHtmlOptions {
   /** Override the default list of safe presentation tags */
@@ -108,9 +108,8 @@ function buildClassPredicate(
   if (allowClasses === true) {
     return () => true;
   }
-  if (Array.isArray(allowClasses)) {
-    const allowedSet = new Set(allowClasses);
-    return (className) => allowedSet.has(className);
+  if (typeof allowClasses === "function") {
+    return allowClasses;
   }
   if (allowClasses instanceof RegExp) {
     const pattern = allowClasses;
@@ -119,7 +118,8 @@ function buildClassPredicate(
       return pattern.test(className);
     };
   }
-  return allowClasses;
+  const allowedSet = new Set(allowClasses);
+  return (className) => allowedSet.has(className);
 }
 
 function normalizeUrlForSchemeCheck(rawUrl: string): string {
