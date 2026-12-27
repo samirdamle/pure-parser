@@ -9,5 +9,5 @@ Fail-closed parser to convert untrusted strings (such as LLM outputs, user formu
 ## Installation
 
 ```bash
-npm install pure-parser
+npm install @samirdamle/pure-parser
 ```
