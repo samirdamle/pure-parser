@@ -29,6 +29,15 @@ Safely parse untrusted strings (such as LLM outputs, user formulas, and dynamic 
 npm install @samirdamle/pure-parser
 ```
 
+## Entry Points & Bundle Sizes
+
+| Import Path | Main Exports | Runtime | Isolated Dependencies | CJS Size |
+|---|---|---|---|---|
+| `@samirdamle/pure-parser` | `pureParser`, `parsePureUi`, `inspectPureUi`, all helpers | Node 22+ (core `/fn` universal) | `acorn`, `htmlparser2`, `postcss`, `sanitize-html` | ~99 KB |
+| `@samirdamle/pure-parser/fn` | `parsePureFn`, `compilePureFn`, `inspectPureFn`, `createPureFnCache` | Node, Browser, Edge (no `unsafe-eval`) | `acorn` only | ~66 KB |
+| `@samirdamle/pure-parser/html` | `parsePureHtml`, `inspectPureHtml`, `PRESENTATION_TAGS` | Node / bundlers | `htmlparser2`, `sanitize-html` (no `acorn`/`postcss`) | ~11 KB |
+| `@samirdamle/pure-parser/css` | `parsePureCss`, `inspectPureCss`, `parsePureStyleSheet` | Node / Browser / bundlers | `postcss` only (no `acorn`/`sanitize-html`) | ~23 KB |
+
 ## Usage
 
 ### Pure JavaScript Functions (`parsePureFn`)
@@ -65,12 +74,24 @@ const report = pureParser.inspectFn(
 // report => { params: ["price", "tax"], usedNamespaces: ["Math"], usedMethods: ["Math.round"], usesRandom: false, ... }
 ```
 
+Reuse validated ASTs across repeated calls with `compilePureFn` and a bounded LRU cache:
+
+```ts
+import { compilePureFn, createPureFnCache } from "@samirdamle/pure-parser/fn";
+
+const cache = createPureFnCache({ maxEntries: 128 });
+const compiled = compilePureFn<(x: number) => number>(`(x) => x * 2`, { cache });
+compiled.fn(21); // 42
+compiled.report.params; // ["x"]
+```
+
 #### `PureFnOptions`
 
 | Option | Default | Purpose |
 |---|---|---|
 | `limits` | See below | Override DoS resource budgets |
 | `allowRandom` | `false` | Permit non-deterministic `Math.random()` |
+| `cache` | `undefined` | Optional bounded LRU cache (`createPureFnCache`) for parsed ASTs |
 | `validateArgs` | `undefined` | Runtime validator hook for cloned input arguments |
 | `validateResult` | `undefined` | Runtime validator hook for the isolated return value |
 

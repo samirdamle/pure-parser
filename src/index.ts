@@ -13,8 +13,13 @@ import {
 } from "./css/index";
 import { PureParseError, type PureParseErrorCode, type SourceLocation } from "./errors";
 import {
+  type CompiledPureFn,
+  compilePureFn,
+  createPureFnCache,
   DEFAULT_PURE_FN_LIMITS,
   inspectPureFn,
+  type LruAstCache,
+  type PureFnCacheOptions,
   type PureFnLimits,
   type PureFnOptions,
   type PureFnReport,
@@ -41,6 +46,7 @@ import {
 
 export interface PureParser {
   fn: typeof parsePureFn;
+  compileFn: typeof compilePureFn;
   inspectFn: typeof inspectPureFn;
   html: typeof parsePureHtml;
   inspectHtml: typeof inspectPureHtml;
@@ -53,6 +59,7 @@ export interface PureParser {
 
 export const pureParser: PureParser = {
   fn: parsePureFn,
+  compileFn: compilePureFn,
   inspectFn: inspectPureFn,
   html: parsePureHtml,
   inspectHtml: inspectPureHtml,
@@ -65,12 +72,15 @@ export const pureParser: PureParser = {
 
 export type {
   ClassAllowlist,
+  CompiledPureFn,
   CssClassAllowlist,
+  LruAstCache,
   PureCssAtRule,
   PureCssLimits,
   PureCssOptions,
   PureCssRemovedProperty,
   PureCssReport,
+  PureFnCacheOptions,
   PureFnLimits,
   PureFnOptions,
   PureFnReport,
@@ -85,6 +95,8 @@ export type {
   SourceLocation,
 };
 export {
+  compilePureFn,
+  createPureFnCache,
   DEFAULT_PURE_CSS_LIMITS,
   DEFAULT_PURE_FN_LIMITS,
   INHERENTLY_UNSAFE_TAGS,
