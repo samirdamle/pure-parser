@@ -412,6 +412,86 @@ textarea,
   min-height: 110px;
 }
 
+/* Syntax-highlighted overlay editor */
+.code-editor-wrap {
+  position: relative;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  overflow: hidden;
+  min-height: 210px;
+}
+
+.code-editor-wrap.compact {
+  min-height: 115px;
+}
+
+.code-editor-wrap:focus-within {
+  border-color: var(--border-strong);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.code-highlight,
+.code-input {
+  margin: 0;
+  padding: 12px 14px;
+  width: 100%;
+  height: 100%;
+  min-height: 210px;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 1.55;
+  tab-size: 2;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  overflow: auto;
+  border: none;
+  background: transparent;
+}
+
+.code-editor-wrap.compact .code-highlight,
+.code-editor-wrap.compact .code-input {
+  min-height: 115px;
+}
+
+.code-highlight {
+  position: relative;
+  pointer-events: none;
+  color: var(--text);
+}
+
+.code-input {
+  position: absolute;
+  inset: 0;
+  resize: none;
+  outline: none;
+  color: transparent;
+  caret-color: var(--text);
+}
+
+.code-input::selection {
+  background: rgba(129, 140, 248, 0.28);
+}
+
+/* Syntax token palettes */
+[data-theme="dark"] .tok-keyword { color: #c084fc; }
+[data-theme="dark"] .tok-string { color: #86efac; }
+[data-theme="dark"] .tok-number { color: #fbbf24; }
+[data-theme="dark"] .tok-comment { color: #64748b; font-style: italic; }
+[data-theme="dark"] .tok-type { color: #38bdf8; }
+[data-theme="dark"] .tok-tag { color: #f472b6; }
+[data-theme="dark"] .tok-prop { color: #93c5fd; }
+[data-theme="dark"] .tok-punct { color: #94a3b8; }
+
+[data-theme="light"] .tok-keyword { color: #7c3aed; }
+[data-theme="light"] .tok-string { color: #15803d; }
+[data-theme="light"] .tok-number { color: #b45309; }
+[data-theme="light"] .tok-comment { color: #64748b; font-style: italic; }
+[data-theme="light"] .tok-type { color: #0369a1; }
+[data-theme="light"] .tok-tag { color: #be185d; }
+[data-theme="light"] .tok-prop { color: #1d4ed8; }
+[data-theme="light"] .tok-punct { color: #475569; }
+
 .options-bar {
   display: flex;
   flex-wrap: wrap;
