@@ -26,3 +26,4 @@ jobs:
       - run: npm run build:site
       - run: npm run verify:bundles
       - run: npm run test:coverage
+      - run: npm run verify:pack
