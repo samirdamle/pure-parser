@@ -24,7 +24,7 @@ export class PureParseError extends Error {
   constructor(
     message: string,
     code: PureParseErrorCode = "DISALLOWED_SYNTAX",
-    loc?: SourceLocation
+    loc?: SourceLocation,
   ) {
     super(message);
     this.name = "PureParseError";

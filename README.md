@@ -47,15 +47,21 @@ const discount = pureParser.fn<(price: number, isVip: boolean) => number>(
 discount(100, true); // 80
 
 // Safe pure JS features: optional chaining, nullish coalescing, spread, destructuring,
-// and non-mutating Array, String, Number, Math, Object, and JSON helpers.
+// default parameters, rest bindings, and non-mutating Array, String, Number, Math, Object, and JSON helpers.
 const total = parsePureFn<
-  (order: { items?: Array<{ price: number; active: boolean }> }) => number
+  (order?: { items?: Array<{ price: number; active: boolean }> }) => number
 >(
-  `(order) =>
+  `(order = { items: [] }) =>
     (order?.items ?? [])
       .filter((item) => item.active)
       .reduce((sum, item) => sum + item.price, 0)`
 );
+
+// Inspect parameters, namespaces, methods, and AST complexity without executing:
+const report = pureParser.inspectFn(
+  `(price, { tax = 0.1 } = {}) => Math.round(price * (1 + tax))`
+);
+// report => { params: ["price", "tax"], usedNamespaces: ["Math"], usedMethods: ["Math.round"], usesRandom: false, ... }
 ```
 
 #### `PureFnOptions`
@@ -126,7 +132,16 @@ All validation, policy, syntax, and limit failures throw `PureParseError` with:
 See [ADR 0001](./docs/adr/0001-pure-ast-interpreter-and-hardened-html-sanitizer.md) and [SECURITY.md](./SECURITY.md).
 
 - `@samirdamle/pure-parser/fn` uses zero Node-only APIs and zero `eval`/`new Function`. It runs in Node, browsers, and Edge runtimes.
-- `@samirdamle/pure-parser/html` wraps `sanitize-html` and `htmlparser2` for server-side/bundled use. For ultra-small browser-only bundles, pair with DOMPurify when DOM APIs are available.
+- `@samirdamle/pure-parser/html` wraps `sanitize-html` and `htmlparser2` for server-side/bundled use. For ultra-small browser-only bundles, sanitize directly with `DOMPurify`:
+  ```ts
+  import DOMPurify from "dompurify";
+  import { PRESENTATION_TAGS } from "@samirdamle/pure-parser/html";
+
+  const clean = DOMPurify.sanitize(dirtyHtml, {
+    ALLOWED_TAGS: [...PRESENTATION_TAGS],
+    ALLOWED_ATTR: [],
+  });
+  ```
 
 ## Migrating from v0.1.0 to v0.2.0
 
@@ -141,11 +156,14 @@ See [ADR 0001](./docs/adr/0001-pure-ast-interpreter-and-hardened-html-sanitizer.
 
 ```bash
 npm ci
+npm run lint
 npm run typecheck
 npm run build
 npm run verify:bundles
 npm run test:coverage
 ```
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) and [CHANGELOG.md](./CHANGELOG.md).
 
 ## License
 
