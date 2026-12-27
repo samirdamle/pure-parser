@@ -1,0 +1,34 @@
+export type PureParseErrorCode =
+  | "INVALID_INPUT"
+  | "INPUT_TOO_LARGE"
+  | "SYNTAX_ERROR"
+  | "DISALLOWED_SYNTAX"
+  | "DISALLOWED_IDENTIFIER"
+  | "DISALLOWED_PROPERTY"
+  | "DISALLOWED_CALL"
+  | "DISALLOWED_GLOBAL"
+  | "RESOURCE_LIMIT"
+  | "VALIDATION_ERROR"
+  | "UNSAFE_CONFIG"
+  | "UNSAFE_HTML";
+
+export interface SourceLocation {
+  line: number;
+  column: number;
+}
+
+export class PureParseError extends Error {
+  readonly code: PureParseErrorCode;
+  readonly loc?: SourceLocation;
+
+  constructor(
+    message: string,
+    code: PureParseErrorCode = "DISALLOWED_SYNTAX",
+    loc?: SourceLocation
+  ) {
+    super(message);
+    this.name = "PureParseError";
+    this.code = code;
+    this.loc = loc;
+  }
+}

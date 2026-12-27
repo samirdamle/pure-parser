@@ -1,11 +1,12 @@
 {
-  "name": "pure-parser",
-  "version": "0.1.0",
+  "name": "@samirdamle/pure-parser",
+  "version": "0.2.0",
   "description": "Safely convert untrusted strings into pure JS functions and presentation-only HTML.",
   "keywords": [
     "pure-function",
     "sandbox",
     "ast",
+    "interpreter",
     "sanitize-html",
     "xss",
     "safe-eval",
@@ -14,15 +15,16 @@
   ],
   "homepage": "https://github.com/samirdamle/pure-parser",
   "bugs": {
-    "url": "https://github.com/samirdamle/pure-parser"
+    "url": "https://github.com/samirdamle/pure-parser/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/samirdamle/pure-parser"
+    "url": "git+https://github.com/samirdamle/pure-parser.git"
   },
   "license": "MIT",
-  "author": "Samir Damle <[EMAIL_ADDRESS]>",
+  "author": "Samir Damle (https://github.com/samirdamle)",
   "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -46,27 +48,31 @@
   "files": [
     "dist",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "SECURITY.md"
   ],
   "scripts": {
-    "build": "tsup src/index.ts src/fn.ts src/html.ts --format esm,cjs --dts --clean",
+    "build": "tsup",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.examples.json --noEmit",
+    "verify:bundles": "node -e \"import('node:fs').then(fs => { const html = fs.readFileSync('dist/html.js','utf8'); if (html.includes('acorn')) throw new Error('html bundle imports acorn'); for (const m of html.matchAll(/chunk-[A-Za-z0-9]+\\.js/g)) { const chunk = fs.readFileSync('dist/' + m[0],'utf8'); if (chunk.includes('acorn')) throw new Error('html chunk ' + m[0] + ' imports acorn'); } console.log('Bundle isolation OK'); })\"",
+    "prepublishOnly": "npm run typecheck && npm run test:coverage && npm run build && npm run verify:bundles"
   },
   "dependencies": {
     "acorn": "^8.14.0",
-    "acorn-walk": "^8.3.4",
+    "htmlparser2": "^12.0.0",
     "sanitize-html": "^2.14.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/sanitize-html": "^2.13.0",
+    "@vitest/coverage-v8": "^2.1.8",
     "tsup": "^8.3.5",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22.12.0"
   }
 }

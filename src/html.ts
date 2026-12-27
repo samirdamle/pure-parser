@@ -1,16 +1,41 @@
+import { Parser } from "htmlparser2";
 import sanitizeHtml from "sanitize-html";
-import { PureParseError } from "./fn";
+import { PureParseError } from "./errors";
+
+export type ClassAllowlist =
+  | boolean
+  | string[]
+  | RegExp
+  | ((className: string, tag: string) => boolean);
 
 export interface PureHtmlOptions {
   /** Override the default list of safe presentation tags */
   allowedTags?: string[];
-  /** Allow <a> tags restricted to https: and mailto: schemes (default: false) */
+  /** Allow <a> tags restricted to allowedSchemes with hardened rel (default: false) */
   allowLinks?: boolean;
-  /** If true, throws PureParseError instead of stripping unsafe tags/attributes (default: false) */
+  /** Control allowed CSS class names on elements (default: false) */
+  allowClasses?: ClassAllowlist;
+  /** Allowed URL schemes for links (default: ["https", "mailto"]) */
+  allowedSchemes?: string[];
+  /** Allow protocol-relative URLs like //example.com (default: false) */
+  allowProtocolRelative?: boolean;
+  /** Explicitly opt in to inherently unsafe tags in allowedTags (default: false) */
+  allowUnsafeTags?: boolean;
+  /** Maximum input HTML length in UTF-16 code units (default: 200_000) */
+  maxLength?: number;
+  /** Throw PureParseError if disallowed tags, attributes, or URL schemes are found (default: false) */
   strict?: boolean;
 }
 
-export const PRESENTATION_TAGS = [
+export interface PureHtmlReport {
+  html: string;
+  removedTags: string[];
+  removedAttributes: Array<{ tag: string; attribute: string }>;
+  removedSchemes: string[];
+  changed: boolean;
+}
+
+export const PRESENTATION_TAGS: readonly string[] = [
   "h1", "h2", "h3", "h4", "h5", "h6",
   "p", "br", "hr", "div", "span",
   "b", "i", "strong", "em", "u", "s", "code", "pre", "blockquote",
@@ -18,25 +43,344 @@ export const PRESENTATION_TAGS = [
   "table", "thead", "tbody", "tr", "th", "td",
 ];
 
-export function parsePureHtml(dirtyHtml: string, options: PureHtmlOptions = {}): string {
-  const tags =
+export const INHERENTLY_UNSAFE_TAGS: ReadonlySet<string> = new Set([
+  "script",
+  "style",
+  "iframe",
+  "object",
+  "embed",
+  "applet",
+  "svg",
+  "math",
+  "form",
+  "input",
+  "button",
+  "textarea",
+  "select",
+  "link",
+  "meta",
+  "base",
+  "noscript",
+  "template",
+]);
+
+const UNSAFE_SCHEMES: ReadonlySet<string> = new Set([
+  "javascript",
+  "vbscript",
+  "data",
+  "file",
+]);
+
+const URL_ATTRIBUTES: ReadonlySet<string> = new Set([
+  "href",
+  "src",
+  "action",
+  "formaction",
+  "xlink:href",
+]);
+
+const DEFAULT_ALLOWED_SCHEMES = ["https", "mailto"];
+const DEFAULT_MAX_HTML_LENGTH = 200_000;
+const LINK_REL = "noopener noreferrer nofollow";
+
+function buildClassPredicate(
+  allowClasses: ClassAllowlist | undefined
+): ((className: string, tag: string) => boolean) | null {
+  if (!allowClasses) {
+    return null;
+  }
+  if (allowClasses === true) {
+    return () => true;
+  }
+  if (Array.isArray(allowClasses)) {
+    const allowedSet = new Set(allowClasses);
+    return (className) => allowedSet.has(className);
+  }
+  if (allowClasses instanceof RegExp) {
+    const pattern = allowClasses;
+    return (className) => {
+      pattern.lastIndex = 0;
+      return pattern.test(className);
+    };
+  }
+  return allowClasses;
+}
+
+function normalizeUrlForSchemeCheck(rawUrl: string): string {
+  // Strip ASCII whitespace and control characters that browsers ignore before scheme parsing
+  return rawUrl.replace(/[\u0000-\u0020\u007f]+/g, "");
+}
+
+function detectDisallowedScheme(
+  rawUrl: string,
+  allowedSchemes: ReadonlySet<string>,
+  allowProtocolRelative: boolean
+): string | null {
+  const normalized = normalizeUrlForSchemeCheck(rawUrl);
+  if (normalized.startsWith("//")) {
+    return allowProtocolRelative ? null : "//";
+  }
+
+  const schemeMatch = normalized.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):/);
+  if (schemeMatch && schemeMatch[1]) {
+    const scheme = schemeMatch[1].toLowerCase();
+    return allowedSchemes.has(scheme) ? null : scheme;
+  }
+
+  return null;
+}
+
+function resolveHtmlPolicy(options: PureHtmlOptions) {
+  const maxLength = options.maxLength ?? DEFAULT_MAX_HTML_LENGTH;
+  if (typeof maxLength !== "number" || !Number.isInteger(maxLength) || maxLength <= 0) {
+    throw new PureParseError("Option 'maxLength' must be a positive integer", "UNSAFE_CONFIG");
+  }
+
+  const allowLinks = Boolean(options.allowLinks);
+  const allowUnsafeTags = Boolean(options.allowUnsafeTags);
+  const allowProtocolRelative = Boolean(options.allowProtocolRelative);
+
+  const rawTags =
     options.allowedTags ??
-    (options.allowLinks ? [...PRESENTATION_TAGS, "a"] : PRESENTATION_TAGS);
+    (allowLinks ? [...PRESENTATION_TAGS, "a"] : [...PRESENTATION_TAGS]);
+  const tags = Array.from(new Set(rawTags.map((tag) => tag.toLowerCase())));
 
-  const sanitized = sanitizeHtml(dirtyHtml, {
-    allowedTags: tags,
-    allowedAttributes: options.allowLinks
-      ? { a: ["href", "title"], "*": ["class"] }
-      : { "*": ["class"] },
-    allowedSchemes: ["https", "mailto"],
-    disallowedTagsMode: "discard",
-  });
+  if (!allowUnsafeTags) {
+    for (const tag of tags) {
+      if (INHERENTLY_UNSAFE_TAGS.has(tag)) {
+        throw new PureParseError(
+          `Tag '<${tag}>' is inherently unsafe. Set allowUnsafeTags: true to opt in`,
+          "UNSAFE_CONFIG"
+        );
+      }
+    }
+  }
 
-  if (options.strict && sanitized.trim() !== dirtyHtml.trim()) {
+  const schemes = Array.from(
+    new Set((options.allowedSchemes ?? DEFAULT_ALLOWED_SCHEMES).map((s) => s.toLowerCase()))
+  );
+  for (const scheme of schemes) {
+    if (UNSAFE_SCHEMES.has(scheme)) {
+      throw new PureParseError(
+        `URL scheme '${scheme}:' is unsafe and cannot be allowed`,
+        "UNSAFE_CONFIG"
+      );
+    }
+  }
+
+  const classPredicate = buildClassPredicate(options.allowClasses);
+  const allowedTagSet = new Set(tags);
+  const allowedSchemeSet = new Set(schemes);
+
+  return {
+    maxLength,
+    allowLinks,
+    allowUnsafeTags,
+    allowProtocolRelative,
+    tags,
+    allowedTagSet,
+    schemes,
+    allowedSchemeSet,
+    classPredicate,
+  };
+}
+
+function filterClasses(
+  rawValue: string | undefined,
+  tagName: string,
+  classPredicate: ((className: string, tag: string) => boolean) | null
+): { kept: string | undefined; droppedAny: boolean } {
+  if (!rawValue || !classPredicate) {
+    return { kept: undefined, droppedAny: Boolean(rawValue) };
+  }
+  const tokens = rawValue.split(/\s+/).filter(Boolean);
+  const allowedTokens: string[] = [];
+  let droppedAny = false;
+
+  for (const token of tokens) {
+    if (classPredicate(token, tagName)) {
+      allowedTokens.push(token);
+    } else {
+      droppedAny = true;
+    }
+  }
+
+  return {
+    kept: allowedTokens.length > 0 ? allowedTokens.join(" ") : undefined,
+    droppedAny,
+  };
+}
+
+export function inspectPureHtml(
+  dirtyHtml: string,
+  options: PureHtmlOptions = {}
+): PureHtmlReport {
+  if (typeof dirtyHtml !== "string") {
+    throw new PureParseError("HTML input must be a string", "INVALID_INPUT");
+  }
+
+  const policy = resolveHtmlPolicy(options);
+  if (dirtyHtml.length > policy.maxLength) {
     throw new PureParseError(
-      "HTML input contained disallowed tags, attributes, or unsafe URL schemes"
+      `HTML input length ${dirtyHtml.length} exceeds limit (${policy.maxLength})`,
+      "INPUT_TOO_LARGE"
     );
   }
 
-  return sanitized;
+  const removedTags: string[] = [];
+  const removedAttributes: Array<{ tag: string; attribute: string }> = [];
+  const removedSchemes: string[] = [];
+
+  const parser = new Parser(
+    {
+      onopentag(rawName, attribs) {
+        const tag = rawName.toLowerCase();
+        if (!policy.allowedTagSet.has(tag)) {
+          removedTags.push(tag);
+          for (const [rawAttr, attrVal] of Object.entries(attribs)) {
+            const attr = rawAttr.toLowerCase();
+            if (URL_ATTRIBUTES.has(attr)) {
+              const badScheme = detectDisallowedScheme(
+                attrVal,
+                policy.allowedSchemeSet,
+                policy.allowProtocolRelative
+              );
+              if (badScheme) {
+                removedSchemes.push(badScheme);
+              }
+            }
+          }
+          return;
+        }
+
+        for (const [rawAttr, attrVal] of Object.entries(attribs)) {
+          const attr = rawAttr.toLowerCase();
+          if (attr === "class") {
+            const { droppedAny } = filterClasses(attrVal, tag, policy.classPredicate);
+            if (droppedAny) {
+              removedAttributes.push({ tag, attribute: "class" });
+            }
+            continue;
+          }
+
+          if (tag === "a" && policy.allowLinks) {
+            if (attr === "href") {
+              const badScheme = detectDisallowedScheme(
+                attrVal,
+                policy.allowedSchemeSet,
+                policy.allowProtocolRelative
+              );
+              if (badScheme) {
+                removedSchemes.push(badScheme);
+                removedAttributes.push({ tag, attribute: attr });
+              }
+              continue;
+            }
+            if (attr === "title" || attr === "rel") {
+              continue;
+            }
+          }
+
+          if (URL_ATTRIBUTES.has(attr)) {
+            const badScheme = detectDisallowedScheme(
+              attrVal,
+              policy.allowedSchemeSet,
+              policy.allowProtocolRelative
+            );
+            if (badScheme) {
+              removedSchemes.push(badScheme);
+            }
+          }
+          removedAttributes.push({ tag, attribute: attr });
+        }
+      },
+    },
+    { decodeEntities: true, lowerCaseTags: true, lowerCaseAttributeNames: true }
+  );
+  parser.write(dirtyHtml);
+  parser.end();
+
+  const applyClassFilter = (tagName: string, attribs: sanitizeHtml.Attributes): sanitizeHtml.Attributes => {
+    if (!("class" in attribs)) {
+      return attribs;
+    }
+    const { kept } = filterClasses(attribs.class, tagName, policy.classPredicate);
+    if (kept === undefined) {
+      delete attribs.class;
+    } else {
+      attribs.class = kept;
+    }
+    return attribs;
+  };
+
+  const transformTags: Record<string, sanitizeHtml.Transformer> = {
+    "*": (tagName, attribs) => ({
+      tagName,
+      attribs: applyClassFilter(tagName, { ...attribs }),
+    }),
+  };
+
+  if (policy.allowLinks) {
+    transformTags.a = (tagName, attribs) => {
+      const nextAttribs = applyClassFilter(tagName, { ...attribs });
+      if (
+        typeof nextAttribs.href === "string" &&
+        detectDisallowedScheme(
+          nextAttribs.href,
+          policy.allowedSchemeSet,
+          policy.allowProtocolRelative
+        ) === null
+      ) {
+        nextAttribs.rel = LINK_REL;
+      } else {
+        delete nextAttribs.href;
+        delete nextAttribs.rel;
+      }
+      return { tagName, attribs: nextAttribs };
+    };
+  }
+
+  const allowedAttributes: Record<string, string[]> = {};
+  if (policy.classPredicate) {
+    allowedAttributes["*"] = ["class"];
+  }
+  if (policy.allowLinks) {
+    allowedAttributes.a = policy.classPredicate
+      ? ["href", "title", "rel", "class"]
+      : ["href", "title", "rel"];
+  }
+
+  const html = sanitizeHtml(dirtyHtml, {
+    allowedTags: policy.tags,
+    allowedAttributes,
+    allowedSchemes: policy.schemes,
+    allowProtocolRelative: policy.allowProtocolRelative,
+    allowVulnerableTags: policy.allowUnsafeTags,
+    disallowedTagsMode: "discard",
+    transformTags,
+  });
+
+  const changed =
+    removedTags.length > 0 ||
+    removedAttributes.length > 0 ||
+    removedSchemes.length > 0;
+
+  return {
+    html,
+    removedTags,
+    removedAttributes,
+    removedSchemes,
+    changed,
+  };
+}
+
+export function parsePureHtml(dirtyHtml: string, options: PureHtmlOptions = {}): string {
+  const report = inspectPureHtml(dirtyHtml, options);
+  if (options.strict && report.changed) {
+    throw new PureParseError(
+      "HTML input contained disallowed tags, attributes, or unsafe URL schemes",
+      "UNSAFE_HTML"
+    );
+  }
+  return report.html;
 }
