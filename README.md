@@ -178,6 +178,8 @@ const ui = parsePureUi<(price: number) => number>(
 const report = inspectPureUi({ html: `<p>Hi</p>`, css: `.card { color: red; }` });
 ```
 
+See [examples/pure-parser-llm-guardrail.ts](./examples/pure-parser-llm-guardrail.ts) for a complete LLM guardrail pipeline combining `compilePureFn`, `createPureFnCache`, runtime input/output validation (`validateArgs`/`validateResult`), and `inspectPureUi`.
+
 ## Error Handling
 
 All validation, policy, syntax, and limit failures throw `PureParseError` with:
