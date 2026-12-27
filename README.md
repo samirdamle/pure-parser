@@ -139,6 +139,23 @@ const cssReport = inspectPureCss(`.card { color: red; position: fixed; }`);
 
 See [ADR 0003](./docs/adr/0003-pure-css-parser-and-sanitizer.md) for the full CSS security policy, defaults, and resource limits.
 
+### Combined UI Bundles (`parsePureUi` / `inspectPureUi`)
+
+```ts
+import { inspectPureUi, parsePureUi } from "@samirdamle/pure-parser";
+
+const ui = parsePureUi<(price: number) => number>(
+  {
+    html: `<div class="card evil"><p onclick="alert(1)">Price</p></div>`,
+    css: `.card { padding: 16px; position: fixed; } .evil { color: red; }`,
+    fn: `(price) => Math.round(price * 1.1)`,
+  },
+  { allowClasses: ["card"], scope: ".pp-widget" },
+);
+
+const report = inspectPureUi({ html: `<p>Hi</p>`, css: `.card { color: red; }` });
+```
+
 ## Error Handling
 
 All validation, policy, syntax, and limit failures throw `PureParseError` with:

@@ -29,6 +29,15 @@ import {
   type PureHtmlReport,
   parsePureHtml,
 } from "./html";
+import {
+  inspectPureUi,
+  type PureUiInput,
+  type PureUiOptions,
+  type PureUiReport,
+  type PureUiResult,
+  parsePureUi,
+  type SharedClassAllowlist,
+} from "./ui";
 
 export interface PureParser {
   fn: typeof parsePureFn;
@@ -38,6 +47,8 @@ export interface PureParser {
   css: typeof parsePureCss;
   inspectCss: typeof inspectPureCss;
   styleSheet: typeof parsePureStyleSheet;
+  ui: typeof parsePureUi;
+  inspectUi: typeof inspectPureUi;
 }
 
 export const pureParser: PureParser = {
@@ -48,6 +59,8 @@ export const pureParser: PureParser = {
   css: parsePureCss,
   inspectCss: inspectPureCss,
   styleSheet: parsePureStyleSheet,
+  ui: parsePureUi,
+  inspectUi: inspectPureUi,
 };
 
 export type {
@@ -64,6 +77,11 @@ export type {
   PureHtmlOptions,
   PureHtmlReport,
   PureParseErrorCode,
+  PureUiInput,
+  PureUiOptions,
+  PureUiReport,
+  PureUiResult,
+  SharedClassAllowlist,
   SourceLocation,
 };
 export {
@@ -73,6 +91,7 @@ export {
   inspectPureCss,
   inspectPureFn,
   inspectPureHtml,
+  inspectPureUi,
   PRESENTATION_CSS_PROPERTIES,
   PRESENTATION_TAGS,
   PureParseError,
@@ -80,4 +99,5 @@ export {
   parsePureFn,
   parsePureHtml,
   parsePureStyleSheet,
+  parsePureUi,
 };
