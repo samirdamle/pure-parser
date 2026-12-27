@@ -42,6 +42,91 @@ const state = {
   ui: { ...UI_DEFAULT },
 };
 
+const MAX_HASH_LENGTH = 20_000;
+
+function encodeStateHash(): string {
+  const payload = JSON.stringify({
+    tab: state.tab,
+    fn: state.fn,
+    html: state.html,
+    css: state.css,
+    ui: state.ui,
+  });
+  const bytes = new TextEncoder().encode(payload);
+  let binary = "";
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+  const base64Url = btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  return `#s=${base64Url}`;
+}
+
+function hydrateStateFromHash(): void {
+  const hash = window.location.hash;
+  if (!hash.startsWith("#s=") || hash.length > MAX_HASH_LENGTH) {
+    return;
+  }
+  try {
+    const raw = hash.slice(3).replaceAll("-", "+").replaceAll("_", "/");
+    const padded = raw + "=".repeat((4 - (raw.length % 4)) % 4);
+    const binary = atob(padded);
+    const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
+
+    if (
+      parsed.tab === "fn" ||
+      parsed.tab === "html" ||
+      parsed.tab === "css" ||
+      parsed.tab === "ui"
+    ) {
+      state.tab = parsed.tab;
+    }
+
+    const fn = parsed.fn as Record<string, unknown> | undefined;
+    if (fn && typeof fn === "object") {
+      if (typeof fn.code === "string") state.fn.code = fn.code;
+      if (typeof fn.args === "string") state.fn.args = fn.args;
+      if (typeof fn.allowRandom === "boolean") state.fn.allowRandom = fn.allowRandom;
+    }
+
+    const html = parsed.html as Record<string, unknown> | undefined;
+    if (html && typeof html === "object") {
+      if (typeof html.input === "string") state.html.input = html.input;
+      if (typeof html.allowClasses === "string") state.html.allowClasses = html.allowClasses;
+      if (typeof html.allowLinks === "boolean") state.html.allowLinks = html.allowLinks;
+      if (typeof html.allowProtocolRelative === "boolean") {
+        state.html.allowProtocolRelative = html.allowProtocolRelative;
+      }
+      if (typeof html.strict === "boolean") state.html.strict = html.strict;
+    }
+
+    const css = parsed.css as Record<string, unknown> | undefined;
+    if (css && typeof css === "object") {
+      if (typeof css.input === "string") state.css.input = css.input;
+      if (typeof css.scope === "string") state.css.scope = css.scope;
+      if (typeof css.allowUrls === "boolean") state.css.allowUrls = css.allowUrls;
+      if (typeof css.allowImportant === "boolean") state.css.allowImportant = css.allowImportant;
+      if (typeof css.allowCustomProperties === "boolean") {
+        state.css.allowCustomProperties = css.allowCustomProperties;
+      }
+      if (typeof css.allowMedia === "boolean") state.css.allowMedia = css.allowMedia;
+      if (typeof css.strict === "boolean") state.css.strict = css.strict;
+    }
+
+    const ui = parsed.ui as Record<string, unknown> | undefined;
+    if (ui && typeof ui === "object") {
+      if (typeof ui.html === "string") state.ui.html = ui.html;
+      if (typeof ui.css === "string") state.ui.css = ui.css;
+      if (typeof ui.fn === "string") state.ui.fn = ui.fn;
+      if (typeof ui.args === "string") state.ui.args = ui.args;
+      if (typeof ui.allowClasses === "string") state.ui.allowClasses = ui.allowClasses;
+      if (typeof ui.scope === "string") state.ui.scope = ui.scope;
+    }
+  } catch {
+    // Ignore malformed hash payloads safely
+  }
+}
+
 function escapeHtml(text: string): string {
   return text
     .replaceAll("&", "&amp;")
@@ -463,7 +548,10 @@ function render(): void {
             <button class="tab-btn ${state.tab === "css" ? "active" : ""}" data-tab="css">CSS <span class="tab-sub mono">/css</span></button>
             <button class="tab-btn ${state.tab === "ui" ? "active" : ""}" data-tab="ui">Combined UI <span class="tab-sub mono">parsePureUi</span></button>
           </div>
-          <button class="run-btn" id="run-now">Run &amp; Inspect</button>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="copy-btn" id="share-link" style="padding:7px 12px;font-size:13px">Share Link</button>
+            <button class="run-btn" id="run-now">Run &amp; Inspect</button>
+          </div>
         </div>
         <div class="presets-row">${renderPresets()}</div>
         <div class="panes">
@@ -530,6 +618,24 @@ function bindEvents(): void {
     setTimeout(() => {
       btn.textContent = "Copy";
     }, 1500);
+  });
+
+  document.getElementById("share-link")?.addEventListener("click", (ev) => {
+    const btn = ev.currentTarget as HTMLButtonElement;
+    const hash = encodeStateHash();
+    if (hash.length > MAX_HASH_LENGTH) {
+      btn.textContent = "Too large";
+      setTimeout(() => {
+        btn.textContent = "Share Link";
+      }, 1800);
+      return;
+    }
+    window.history.replaceState(null, "", hash);
+    navigator.clipboard?.writeText(window.location.href);
+    btn.textContent = "Link copied";
+    setTimeout(() => {
+      btn.textContent = "Share Link";
+    }, 1800);
   });
 
   document.getElementById("run-now")?.addEventListener("click", updateOutput);
@@ -657,4 +763,9 @@ function bindEvents(): void {
   });
 }
 
+hydrateStateFromHash();
+window.addEventListener("hashchange", () => {
+  hydrateStateFromHash();
+  render();
+});
 render();
