@@ -3,6 +3,13 @@
 All notable changes to `@samirdamle/pure-parser` are documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Moved `ts7-compat` check into a weekly scheduled workflow (`.github/workflows/ts7-compat.yml`) so PR check lists stay green.
+- Added `benchmarks/fn-bench.mjs` and `npm run bench` to measure cached vs uncached `compilePureFn` and AST evaluation throughput.
+- Added `createDomPurifyConfig(options?)` in `@samirdamle/pure-parser/html` for policy-aligned browser-only `DOMPurify` usage.
+
 ## [0.4.0] - 2026-12-26
 
 ### Added

@@ -387,6 +387,43 @@ export function inspectPureHtml(dirtyHtml: string, options: PureHtmlOptions = {}
   };
 }
 
+export function createDomPurifyConfig(
+  options: Pick<
+    PureHtmlOptions,
+    "allowedTags" | "allowLinks" | "allowClasses" | "allowedSchemes" | "allowUnsafeTags"
+  > = {},
+): {
+  ALLOWED_TAGS: string[];
+  ALLOWED_ATTR: string[];
+  FORBID_TAGS: string[];
+  ALLOW_UNKNOWN_PROTOCOLS: false;
+  ALLOW_DATA_ATTR: false;
+  ALLOWED_URI_REGEXP: RegExp;
+} {
+  const policy = resolveHtmlPolicy(options);
+  const attrs: string[] = [];
+  if (policy.classPredicate) {
+    attrs.push("class");
+  }
+  if (policy.allowLinks) {
+    attrs.push("href", "title", "rel");
+  }
+  const escapedSchemes = policy.schemes.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const uriPattern =
+    escapedSchemes.length > 0
+      ? new RegExp(`^(?:(?:${escapedSchemes.join("|")}):|/(?!/)|#|\\?|\\./|\\.\\./)`, "i")
+      : /^(?:\/(?!\/)|#|\?|\.\/|\.\.\/)/i;
+
+  return {
+    ALLOWED_TAGS: [...policy.tags],
+    ALLOWED_ATTR: attrs,
+    FORBID_TAGS: Array.from(INHERENTLY_UNSAFE_TAGS).filter((t) => !policy.allowedTagSet.has(t)),
+    ALLOW_UNKNOWN_PROTOCOLS: false,
+    ALLOW_DATA_ATTR: false,
+    ALLOWED_URI_REGEXP: uriPattern,
+  };
+}
+
 export function parsePureHtml(dirtyHtml: string, options: PureHtmlOptions = {}): string {
   const report = inspectPureHtml(dirtyHtml, options);
   if (options.strict && report.changed) {
