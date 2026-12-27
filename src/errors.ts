@@ -10,7 +10,8 @@ export type PureParseErrorCode =
   | "RESOURCE_LIMIT"
   | "VALIDATION_ERROR"
   | "UNSAFE_CONFIG"
-  | "UNSAFE_HTML";
+  | "UNSAFE_HTML"
+  | "UNSAFE_CSS";
 
 export interface SourceLocation {
   line: number;

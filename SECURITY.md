@@ -28,6 +28,7 @@ In scope:
 - Mutating caller inputs or host prototypes from parsed functions
 - Bypassing resource limits (`maxSteps`, `maxAstDepth`, `maxArrayLength`, `maxStringLength`, `maxObjectKeys`)
 - XSS, unsafe URL scheme, protocol-relative URL, or `class`-filter bypasses in `parsePureHtml` / `inspectPureHtml`
+- CSS exfiltration (`@import`, `@font-face`, attribute selectors, `url()`), CSS escape obfuscation, UI-redressing property leaks, or `scope` escapes in `parsePureCss` / `inspectPureCss`
 
 Out of scope:
 - Host JS engine timing side channels

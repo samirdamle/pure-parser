@@ -1,3 +1,16 @@
+import {
+  type CssClassAllowlist,
+  DEFAULT_PURE_CSS_LIMITS,
+  inspectPureCss,
+  PRESENTATION_CSS_PROPERTIES,
+  type PureCssAtRule,
+  type PureCssLimits,
+  type PureCssOptions,
+  type PureCssRemovedProperty,
+  type PureCssReport,
+  parsePureCss,
+  parsePureStyleSheet,
+} from "./css/index";
 import { PureParseError, type PureParseErrorCode, type SourceLocation } from "./errors";
 import {
   DEFAULT_PURE_FN_LIMITS,
@@ -22,6 +35,9 @@ export interface PureParser {
   inspectFn: typeof inspectPureFn;
   html: typeof parsePureHtml;
   inspectHtml: typeof inspectPureHtml;
+  css: typeof parsePureCss;
+  inspectCss: typeof inspectPureCss;
+  styleSheet: typeof parsePureStyleSheet;
 }
 
 export const pureParser: PureParser = {
@@ -29,10 +45,19 @@ export const pureParser: PureParser = {
   inspectFn: inspectPureFn,
   html: parsePureHtml,
   inspectHtml: inspectPureHtml,
+  css: parsePureCss,
+  inspectCss: inspectPureCss,
+  styleSheet: parsePureStyleSheet,
 };
 
 export type {
   ClassAllowlist,
+  CssClassAllowlist,
+  PureCssAtRule,
+  PureCssLimits,
+  PureCssOptions,
+  PureCssRemovedProperty,
+  PureCssReport,
   PureFnLimits,
   PureFnOptions,
   PureFnReport,
@@ -42,12 +67,17 @@ export type {
   SourceLocation,
 };
 export {
+  DEFAULT_PURE_CSS_LIMITS,
   DEFAULT_PURE_FN_LIMITS,
   INHERENTLY_UNSAFE_TAGS,
+  inspectPureCss,
   inspectPureFn,
   inspectPureHtml,
+  PRESENTATION_CSS_PROPERTIES,
   PRESENTATION_TAGS,
   PureParseError,
+  parsePureCss,
   parsePureFn,
   parsePureHtml,
+  parsePureStyleSheet,
 };
