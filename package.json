@@ -58,6 +58,7 @@
   ],
   "scripts": {
     "build": "tsup",
+    "build:site": "vite build --config site/vite.config.ts",
     "bench": "node benchmarks/fn-bench.mjs",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",

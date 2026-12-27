@@ -5,6 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
 > Note: The npm version badge displays after the first publish to npm.
+> **Live Playground:** https://samirdamle.github.io/pure-parser/
 
 Safely parse untrusted strings (such as LLM outputs, user formulas, and dynamic templates) into **pure JavaScript functions**, **presentation-only HTML**, and **presentation-only CSS**.
 
