@@ -1,0 +1,129 @@
+import { parse, type Node, type Program } from "acorn";
+import { PureParseError } from "../errors";
+import { isPureClosure, type Scope } from "./builtins";
+import { createClosure, invokeClosure } from "./eval";
+import {
+  clonePureData,
+  ExecutionBudget,
+  resolveLimits,
+  type PureFnLimits,
+} from "./limits";
+import { validateArrowFunction } from "./validate";
+
+export interface PureFnOptions<Args extends unknown[] = unknown[], Result = unknown> {
+  /** Override resource limits (DoS budgets) */
+  limits?: Partial<PureFnLimits>;
+  /** Allow non-deterministic Math.random() calls (default: false) */
+  allowRandom?: boolean;
+  /** Optional runtime validator for cloned arguments */
+  validateArgs?: (args: unknown[]) => Args;
+  /** Optional runtime validator for the computed result */
+  validateResult?: (result: unknown) => Result;
+}
+
+export { DEFAULT_PURE_FN_LIMITS } from "./limits";
+export type { PureFnLimits } from "./limits";
+
+export function parsePureFn<T extends (...args: never[]) => unknown>(
+  code: string,
+  options: PureFnOptions<Parameters<T>, ReturnType<T>> = {}
+): T {
+  if (typeof code !== "string") {
+    throw new PureParseError("Input code must be a string", "INVALID_INPUT");
+  }
+
+  const limits = resolveLimits(options.limits);
+  const allowRandom = Boolean(options.allowRandom);
+
+  if (code.length > limits.maxCodeLength) {
+    throw new PureParseError(
+      `Input code length ${code.length} exceeds limit (${limits.maxCodeLength})`,
+      "INPUT_TOO_LARGE"
+    );
+  }
+
+  const trimmed = code.trim();
+  if (!trimmed) {
+    throw new PureParseError("Input code cannot be empty", "SYNTAX_ERROR");
+  }
+
+  let program: Program;
+  try {
+    program = parse(trimmed, {
+      ecmaVersion: 2022,
+      sourceType: "script",
+      locations: true,
+    });
+  } catch (err) {
+    const parseErr = err as Error & { loc?: { line: number; column: number } };
+    throw new PureParseError(
+      `Syntax error: ${parseErr.message}`,
+      "SYNTAX_ERROR",
+      parseErr.loc
+    );
+  }
+
+  if (program.body.length !== 1) {
+    throw new PureParseError(
+      "Input must contain exactly one arrow function expression",
+      "SYNTAX_ERROR"
+    );
+  }
+
+  const firstStmt = program.body[0] as Node & { expression?: Node };
+  if (firstStmt.type !== "ExpressionStatement" || !firstStmt.expression) {
+    throw new PureParseError(
+      "Only synchronous arrow function expressions are allowed",
+      "DISALLOWED_SYNTAX"
+    );
+  }
+
+  const arrowNode = firstStmt.expression as Node & Record<string, unknown>;
+  const rootScopes: Set<string>[] = [new Set<string>()];
+  validateArrowFunction(arrowNode, rootScopes, { limits, allowRandom }, 0);
+
+  const rootEnv: Scope = { parent: null, bindings: new Map() };
+  const closure = createClosure(arrowNode, rootEnv);
+
+  const compiled = (...rawArgs: unknown[]): unknown => {
+    const clonedArgs = rawArgs.map((arg) => clonePureData(arg, limits));
+    const finalArgs = options.validateArgs
+      ? (() => {
+          try {
+            return options.validateArgs(clonedArgs);
+          } catch (err) {
+            throw new PureParseError(
+              `Argument validation failed: ${(err as Error).message}`,
+              "VALIDATION_ERROR"
+            );
+          }
+        })()
+      : clonedArgs;
+
+    const budget = new ExecutionBudget(limits);
+    const result = invokeClosure(closure, finalArgs, { budget, allowRandom });
+
+    if (isPureClosure(result)) {
+      throw new PureParseError(
+        "Pure functions cannot return closures",
+        "DISALLOWED_SYNTAX"
+      );
+    }
+
+    const isolatedResult = clonePureData(result, limits);
+    if (!options.validateResult) {
+      return isolatedResult;
+    }
+
+    try {
+      return options.validateResult(isolatedResult);
+    } catch (err) {
+      throw new PureParseError(
+        `Result validation failed: ${(err as Error).message}`,
+        "VALIDATION_ERROR"
+      );
+    }
+  };
+
+  return compiled as unknown as T;
+}
