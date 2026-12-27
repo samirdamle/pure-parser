@@ -3,6 +3,14 @@
 All notable changes to `@samirdamle/pure-parser` are documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-26
+
+### Added
+- `compilePureFn` returning `{ fn, report }` and `createPureFnCache({ maxEntries })` bounded LRU AST cache in `@samirdamle/pure-parser/fn`.
+- Strict CSP / isolated VM runtime smoke test (`test/runtime-csp.test.ts`) running `dist/fn.cjs` with `codeGeneration: { strings: false, wasm: false }`.
+- Entry points and bundle-size matrix in `README.md`.
+- Non-blocking `ts7-compat` CI job in `.github/workflows/ci.yml` to track TypeScript 7 compatibility with `tsup`.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added
