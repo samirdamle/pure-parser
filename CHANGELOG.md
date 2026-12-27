@@ -3,19 +3,24 @@
 All notable changes to `@samirdamle/pure-parser` are documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-26
 
 ### Added
+- `@samirdamle/pure-parser/css` entry point with `parsePureCss`, `inspectPureCss`, `parsePureStyleSheet`, `PRESENTATION_CSS_PROPERTIES`, and `DEFAULT_PURE_CSS_LIMITS` (ADR 0003).
+- `parsePureUi` and `inspectPureUi` combined helpers with shared `allowClasses`, `scope`, and `strict` policy across HTML, CSS, and JS.
+- `"UNSAFE_CSS"` error code in `PureParseErrorCode`.
 - Support for default parameters and destructuring defaults (`AssignmentPattern`) in `parsePureFn`.
 - Support for rest parameters and rest destructuring (`RestElement`) in arrays, objects, and arrow function parameters with blocked-key and resource-limit enforcement.
 - `inspectPureFn(code, options?)` returning `{ params, usedNamespaces, usedMethods, usesRandom, astDepth, nodeCount }`.
-- `fast-check` property-based and fuzzing tests for both `parsePureFn` and `parsePureHtml`/`inspectPureHtml`.
+- `fast-check` property-based and fuzzing tests for `parsePureFn`, `parsePureHtml`/`inspectPureHtml`, and `parsePureCss`/`inspectPureCss`.
 - Biome linting and formatting (`npm run lint`, `npm run format`) with `noGlobalEval` and `noExplicitAny`.
-- Node.js 22 and 24 CI test matrix and `.github/dependabot.yml`.
-- `CONTRIBUTING.md` and `docs/adr/0002-fn-ergonomics-inspection-and-fuzz-testing.md`.
+- Node.js 22 and 24 CI test matrix and `.github/dependabot.yml` (grouping `vitest`/`@vitest/*` and ignoring TypeScript major bumps until `rollup-plugin-dts` supports TS 7 natively).
+- `CONTRIBUTING.md`, `AGENTS.md`, `docs/adr/0002-fn-ergonomics-inspection-and-fuzz-testing.md`, and `docs/adr/0003-pure-css-parser-and-sanitizer.md`.
 
 ### Changed
+- Upgraded `vitest` and `@vitest/coverage-v8` to `5.1.2` (with required peer `vite`), `tsup` to `9.0.0`, `@types/node` to `26.6.12`, `actions/checkout` to `7`, and `actions/setup-node` to `7` (`npm audit`: `0` vulnerabilities).
 - Raised Vitest coverage thresholds to `90%` lines/statements/functions and `85%` branches.
+- Extended bundle isolation check so `dist/html.js` excludes `acorn`/`postcss` and `dist/css.js` excludes `acorn`/`sanitize-html`.
 
 ## [0.2.0] - 2026-12-26
 
