@@ -595,12 +595,16 @@ function render(): void {
           </div>
           <div style="display:flex;gap:8px;align-items:center">
             <button class="copy-btn" id="share-link" style="padding:7px 12px;font-size:13px">Share Link</button>
-            <button class="run-btn" id="run-now">Run &amp; Inspect</button>
           </div>
         </div>
         <div class="presets-row">${renderPresets()}</div>
         <div class="panes">
-          <div class="pane">${renderInputPane()}</div>
+          <div class="pane">
+            ${renderInputPane()}
+            <div style="display:flex;justify-content:flex-end;margin-top:4px">
+              <button class="run-btn" id="run-now">Run &amp; Inspect</button>
+            </div>
+          </div>
           <div class="pane" id="output-pane"></div>
         </div>
       </section>
