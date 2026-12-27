@@ -1,48 +1,103 @@
+import {
+  type CssClassAllowlist,
+  DEFAULT_PURE_CSS_LIMITS,
+  inspectPureCss,
+  PRESENTATION_CSS_PROPERTIES,
+  type PureCssAtRule,
+  type PureCssLimits,
+  type PureCssOptions,
+  type PureCssRemovedProperty,
+  type PureCssReport,
+  parsePureCss,
+  parsePureStyleSheet,
+} from "./css/index";
 import { PureParseError, type PureParseErrorCode, type SourceLocation } from "./errors";
 import {
   DEFAULT_PURE_FN_LIMITS,
-  parsePureFn,
+  inspectPureFn,
   type PureFnLimits,
   type PureFnOptions,
+  type PureFnReport,
+  parsePureFn,
 } from "./fn/index";
 import {
+  type ClassAllowlist,
   INHERENTLY_UNSAFE_TAGS,
   inspectPureHtml,
-  parsePureHtml,
   PRESENTATION_TAGS,
-  type ClassAllowlist,
   type PureHtmlOptions,
   type PureHtmlReport,
+  parsePureHtml,
 } from "./html";
+import {
+  inspectPureUi,
+  type PureUiInput,
+  type PureUiOptions,
+  type PureUiReport,
+  type PureUiResult,
+  parsePureUi,
+  type SharedClassAllowlist,
+} from "./ui";
 
 export interface PureParser {
   fn: typeof parsePureFn;
+  inspectFn: typeof inspectPureFn;
   html: typeof parsePureHtml;
   inspectHtml: typeof inspectPureHtml;
+  css: typeof parsePureCss;
+  inspectCss: typeof inspectPureCss;
+  styleSheet: typeof parsePureStyleSheet;
+  ui: typeof parsePureUi;
+  inspectUi: typeof inspectPureUi;
 }
 
 export const pureParser: PureParser = {
   fn: parsePureFn,
+  inspectFn: inspectPureFn,
   html: parsePureHtml,
   inspectHtml: inspectPureHtml,
-};
-
-export {
-  DEFAULT_PURE_FN_LIMITS,
-  INHERENTLY_UNSAFE_TAGS,
-  inspectPureHtml,
-  parsePureFn,
-  parsePureHtml,
-  PRESENTATION_TAGS,
-  PureParseError,
+  css: parsePureCss,
+  inspectCss: inspectPureCss,
+  styleSheet: parsePureStyleSheet,
+  ui: parsePureUi,
+  inspectUi: inspectPureUi,
 };
 
 export type {
   ClassAllowlist,
+  CssClassAllowlist,
+  PureCssAtRule,
+  PureCssLimits,
+  PureCssOptions,
+  PureCssRemovedProperty,
+  PureCssReport,
   PureFnLimits,
   PureFnOptions,
+  PureFnReport,
   PureHtmlOptions,
   PureHtmlReport,
   PureParseErrorCode,
+  PureUiInput,
+  PureUiOptions,
+  PureUiReport,
+  PureUiResult,
+  SharedClassAllowlist,
   SourceLocation,
+};
+export {
+  DEFAULT_PURE_CSS_LIMITS,
+  DEFAULT_PURE_FN_LIMITS,
+  INHERENTLY_UNSAFE_TAGS,
+  inspectPureCss,
+  inspectPureFn,
+  inspectPureHtml,
+  inspectPureUi,
+  PRESENTATION_CSS_PROPERTIES,
+  PRESENTATION_TAGS,
+  PureParseError,
+  parsePureCss,
+  parsePureFn,
+  parsePureHtml,
+  parsePureStyleSheet,
+  parsePureUi,
 };

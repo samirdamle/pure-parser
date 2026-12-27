@@ -3,8 +3,8 @@ import {
   assertSafeKey,
   clonePureData,
   defineSafeProp,
-  isPlainObject,
   type ExecutionBudget,
+  isPlainObject,
 } from "./limits";
 
 export interface Scope {
@@ -99,11 +99,7 @@ export const STATIC_NAMESPACES: ReadonlySet<string> = new Set([
   "JSON",
 ]);
 
-export const CALLABLE_GLOBALS: ReadonlySet<string> = new Set([
-  "Number",
-  "String",
-  "Boolean",
-]);
+export const CALLABLE_GLOBALS: ReadonlySet<string> = new Set(["Number", "String", "Boolean"]);
 
 export const ARRAY_METHODS: ReadonlySet<string> = new Set([
   "at",
@@ -155,10 +151,7 @@ export const STRING_METHODS: ReadonlySet<string> = new Set([
   "trimStart",
 ]);
 
-export const NUMBER_METHODS: ReadonlySet<string> = new Set([
-  "toFixed",
-  "toPrecision",
-]);
+export const NUMBER_METHODS: ReadonlySet<string> = new Set(["toFixed", "toPrecision"]);
 
 export const ALL_ALLOWED_INSTANCE_METHODS: ReadonlySet<string> = new Set([
   ...ARRAY_METHODS,
@@ -169,7 +162,7 @@ export const ALL_ALLOWED_INSTANCE_METHODS: ReadonlySet<string> = new Set([
 export function isAllowedStaticMethod(
   namespace: string,
   method: string,
-  allowRandom: boolean
+  allowRandom: boolean,
 ): boolean {
   switch (namespace) {
     case "Math":
@@ -219,17 +212,14 @@ export function readStaticProperty(namespace: string, prop: string): unknown {
   if (namespace === "Number" && NUMBER_CONSTANTS.has(prop)) {
     return NUMBER_CONSTANTS.get(prop);
   }
-  throw new PureParseError(
-    `Access to '${namespace}.${prop}' is blocked`,
-    "DISALLOWED_PROPERTY"
-  );
+  throw new PureParseError(`Access to '${namespace}.${prop}' is blocked`, "DISALLOWED_PROPERTY");
 }
 
 function assertPureData(value: unknown): void {
   if (isPureClosure(value)) {
     throw new PureParseError(
       "Closures cannot be coerced or serialized as data",
-      "DISALLOWED_SYNTAX"
+      "DISALLOWED_SYNTAX",
     );
   }
 }
@@ -274,7 +264,7 @@ function requireClosure(value: unknown, methodName: string): PureClosure {
   if (!isPureClosure(value)) {
     throw new PureParseError(
       `Argument to '${methodName}' must be a pure arrow function`,
-      "DISALLOWED_CALL"
+      "DISALLOWED_CALL",
     );
   }
   return value;
@@ -282,32 +272,21 @@ function requireClosure(value: unknown, methodName: string): PureClosure {
 
 function assertPlainString(value: unknown, methodName: string): string {
   if (typeof value !== "string") {
-    throw new PureParseError(
-      `Argument to '${methodName}' must be a string`,
-      "INVALID_INPUT"
-    );
+    throw new PureParseError(`Argument to '${methodName}' must be a string`, "INVALID_INPUT");
   }
   return value;
 }
 
-function sanitizeJsonValue(
-  value: unknown,
-  budget: ExecutionBudget,
-  depth = 0
-): unknown {
+function sanitizeJsonValue(value: unknown, budget: ExecutionBudget, depth = 0): unknown {
   if (depth > budget.limits.maxAstDepth) {
     throw new PureParseError(
       `JSON nesting depth exceeds limit (${budget.limits.maxAstDepth})`,
-      "RESOURCE_LIMIT"
+      "RESOURCE_LIMIT",
     );
   }
   budget.consumeStep();
 
-  if (
-    value === null ||
-    typeof value === "boolean" ||
-    typeof value === "number"
-  ) {
+  if (value === null || typeof value === "boolean" || typeof value === "number") {
     return value;
   }
   if (typeof value === "string") {
@@ -342,7 +321,7 @@ function ensureNoClosures(value: unknown, budget: ExecutionBudget): void {
 export function callGlobalFunction(
   name: string,
   args: unknown[],
-  budget: ExecutionBudget
+  budget: ExecutionBudget,
 ): unknown {
   switch (name) {
     case "Boolean":
@@ -355,10 +334,7 @@ export function callGlobalFunction(
     case "String":
       return args.length === 0 ? "" : toSafeString(args[0], budget);
     default:
-      throw new PureParseError(
-        `Direct call to '${name}' is not allowed`,
-        "DISALLOWED_CALL"
-      );
+      throw new PureParseError(`Direct call to '${name}' is not allowed`, "DISALLOWED_CALL");
   }
 }
 
@@ -368,13 +344,10 @@ export function callStaticMethod(
   args: unknown[],
   budget: ExecutionBudget,
   invoke: ClosureInvoker,
-  allowRandom: boolean
+  allowRandom: boolean,
 ): unknown {
   if (!isAllowedStaticMethod(namespace, method, allowRandom)) {
-    throw new PureParseError(
-      `Call to '${namespace}.${method}' is blocked`,
-      "DISALLOWED_CALL"
-    );
+    throw new PureParseError(`Call to '${namespace}.${method}' is blocked`, "DISALLOWED_CALL");
   }
 
   switch (namespace) {
@@ -434,7 +407,7 @@ export function callStaticMethod(
         if (mapper !== undefined && !isPureClosure(mapper)) {
           throw new PureParseError(
             "Array.from mapper must be a pure arrow function",
-            "DISALLOWED_CALL"
+            "DISALLOWED_CALL",
           );
         }
         let items: unknown[];
@@ -455,15 +428,13 @@ export function callStaticMethod(
             for (let i = 0; i < len; i += 1) {
               budget.consumeStep();
               const key = String(i);
-              items[i] = Object.prototype.hasOwnProperty.call(source, key)
-                ? source[key]
-                : undefined;
+              items[i] = Object.hasOwn(source, key) ? source[key] : undefined;
             }
           }
         } else {
           throw new PureParseError(
             "Array.from supports only arrays, strings, and array-like plain objects",
-            "INVALID_INPUT"
+            "INVALID_INPUT",
           );
         }
 
@@ -483,7 +454,7 @@ export function callStaticMethod(
         if (!Array.isArray(entries)) {
           throw new PureParseError(
             "Object.fromEntries expects an array of [key, value] pairs",
-            "INVALID_INPUT"
+            "INVALID_INPUT",
           );
         }
         budget.assertObjectKeys(entries.length);
@@ -493,7 +464,7 @@ export function callStaticMethod(
           if (!Array.isArray(entry) || entry.length < 2) {
             throw new PureParseError(
               "Object.fromEntries entries must be [key, value] arrays",
-              "INVALID_INPUT"
+              "INVALID_INPUT",
             );
           }
           const key = toSafeString(entry[0], budget);
@@ -510,14 +481,14 @@ export function callStaticMethod(
         }
         throw new PureParseError(
           `Object.${method} expects a plain object or array`,
-          "INVALID_INPUT"
+          "INVALID_INPUT",
         );
       }
 
       if (method === "hasOwn") {
         const key = toSafeString(args[1], budget);
         assertSafeKey(key);
-        return Object.prototype.hasOwnProperty.call(target, key);
+        return Object.hasOwn(target, key);
       }
 
       const keys = Object.keys(target).filter((k) => {
@@ -541,19 +512,13 @@ export function callStaticMethod(
         const text = assertPlainString(args[0], "JSON.parse");
         budget.assertStringLength(text.length);
         if (args[1] !== undefined) {
-          throw new PureParseError(
-            "JSON.parse reviver argument is not allowed",
-            "DISALLOWED_CALL"
-          );
+          throw new PureParseError("JSON.parse reviver argument is not allowed", "DISALLOWED_CALL");
         }
         let parsed: unknown;
         try {
           parsed = JSON.parse(text);
         } catch (err) {
-          throw new PureParseError(
-            `JSON.parse error: ${(err as Error).message}`,
-            "INVALID_INPUT"
-          );
+          throw new PureParseError(`JSON.parse error: ${(err as Error).message}`, "INVALID_INPUT");
         }
         return sanitizeJsonValue(parsed, budget);
       }
@@ -561,14 +526,12 @@ export function callStaticMethod(
         if (args[1] !== undefined && args[1] !== null) {
           throw new PureParseError(
             "JSON.stringify replacer argument is not allowed",
-            "DISALLOWED_CALL"
+            "DISALLOWED_CALL",
           );
         }
         ensureNoClosures(args[0], budget);
         const space =
-          typeof args[2] === "number" || typeof args[2] === "string"
-            ? args[2]
-            : undefined;
+          typeof args[2] === "number" || typeof args[2] === "string" ? args[2] : undefined;
         const result = JSON.stringify(args[0], undefined, space);
         if (result !== undefined) {
           budget.assertStringLength(result.length);
@@ -579,17 +542,10 @@ export function callStaticMethod(
     }
   }
 
-  throw new PureParseError(
-    `Call to '${namespace}.${method}' is blocked`,
-    "DISALLOWED_CALL"
-  );
+  throw new PureParseError(`Call to '${namespace}.${method}' is blocked`, "DISALLOWED_CALL");
 }
 
-function flatArray(
-  arr: unknown[],
-  depth: number,
-  budget: ExecutionBudget
-): unknown[] {
+function flatArray(arr: unknown[], depth: number, budget: ExecutionBudget): unknown[] {
   const out: unknown[] = [];
   const step = (items: unknown[], remaining: number): void => {
     for (const item of items) {
@@ -611,41 +567,32 @@ export function callInstanceMethod(
   method: string,
   args: unknown[],
   budget: ExecutionBudget,
-  invoke: ClosureInvoker
+  invoke: ClosureInvoker,
 ): unknown {
   if (Array.isArray(target)) {
     if (!ARRAY_METHODS.has(method)) {
-      throw new PureParseError(
-        `Array method '${method}' is not allowed`,
-        "DISALLOWED_CALL"
-      );
+      throw new PureParseError(`Array method '${method}' is not allowed`, "DISALLOWED_CALL");
     }
     return callArrayMethod(target, method, args, budget, invoke);
   }
 
   if (typeof target === "string") {
     if (!STRING_METHODS.has(method)) {
-      throw new PureParseError(
-        `String method '${method}' is not allowed`,
-        "DISALLOWED_CALL"
-      );
+      throw new PureParseError(`String method '${method}' is not allowed`, "DISALLOWED_CALL");
     }
     return callStringMethod(target, method, args, budget);
   }
 
   if (typeof target === "number") {
     if (!NUMBER_METHODS.has(method)) {
-      throw new PureParseError(
-        `Number method '${method}' is not allowed`,
-        "DISALLOWED_CALL"
-      );
+      throw new PureParseError(`Number method '${method}' is not allowed`, "DISALLOWED_CALL");
     }
     return callNumberMethod(target, method, args);
   }
 
   throw new PureParseError(
     `Method call '.${method}()' is not allowed on this value type`,
-    "DISALLOWED_CALL"
+    "DISALLOWED_CALL",
   );
 }
 
@@ -654,7 +601,7 @@ function callArrayMethod(
   method: string,
   args: unknown[],
   budget: ExecutionBudget,
-  invoke: ClosureInvoker
+  invoke: ClosureInvoker,
 ): unknown {
   switch (method) {
     case "at":
@@ -744,7 +691,8 @@ function callArrayMethod(
       return -1;
     }
     case "flat": {
-      const depth = args[0] === undefined ? 1 : Math.min(Math.max(0, Math.floor(Number(args[0]))), 16);
+      const depth =
+        args[0] === undefined ? 1 : Math.min(Math.max(0, Math.floor(Number(args[0]))), 16);
       return flatArray(target, depth, budget);
     }
     case "flatMap": {
@@ -811,7 +759,10 @@ function callArrayMethod(
         acc = args[1];
       } else {
         if (target.length === 0) {
-          throw new PureParseError("ReduceRight of empty array with no initial value", "INVALID_INPUT");
+          throw new PureParseError(
+            "ReduceRight of empty array with no initial value",
+            "INVALID_INPUT",
+          );
         }
         acc = target[target.length - 1];
         start = target.length - 2;
@@ -847,7 +798,8 @@ function callArrayMethod(
     }
     case "toSpliced": {
       const start = Number(args[0]);
-      const deleteCount = args[1] === undefined ? target.length : Math.max(0, Math.floor(Number(args[1])));
+      const deleteCount =
+        args[1] === undefined ? target.length : Math.max(0, Math.floor(Number(args[1])));
       const insertItems = args.slice(2);
       const copy = [...target];
       copy.splice(start, deleteCount, ...insertItems);
@@ -855,10 +807,7 @@ function callArrayMethod(
       return copy;
     }
     default:
-      throw new PureParseError(
-        `Array method '${method}' is not allowed`,
-        "DISALLOWED_CALL"
-      );
+      throw new PureParseError(`Array method '${method}' is not allowed`, "DISALLOWED_CALL");
   }
 }
 
@@ -866,7 +815,7 @@ function callStringMethod(
   target: string,
   method: string,
   args: unknown[],
-  budget: ExecutionBudget
+  budget: ExecutionBudget,
 ): unknown {
   switch (method) {
     case "at":
@@ -887,17 +836,17 @@ function callStringMethod(
     case "endsWith":
       return target.endsWith(
         assertPlainString(args[0], "endsWith"),
-        args[1] === undefined ? undefined : Number(args[1])
+        args[1] === undefined ? undefined : Number(args[1]),
       );
     case "includes":
       return target.includes(
         assertPlainString(args[0], "includes"),
-        args[1] === undefined ? undefined : Number(args[1])
+        args[1] === undefined ? undefined : Number(args[1]),
       );
     case "indexOf":
       return target.indexOf(
         assertPlainString(args[0], "indexOf"),
-        args[1] === undefined ? undefined : Number(args[1])
+        args[1] === undefined ? undefined : Number(args[1]),
       );
     case "lastIndexOf":
       return args.length < 2
@@ -942,7 +891,9 @@ function callStringMethod(
       } else {
         const parts = target.split(needle);
         const projected =
-          target.length - (parts.length - 1) * needle.length + (parts.length - 1) * replacement.length;
+          target.length -
+          (parts.length - 1) * needle.length +
+          (parts.length - 1) * replacement.length;
         budget.assertStringLength(projected);
       }
       return target.replaceAll(needle, () => replacement);
@@ -950,7 +901,7 @@ function callStringMethod(
     case "slice":
       return target.slice(
         args[0] === undefined ? undefined : Number(args[0]),
-        args[1] === undefined ? undefined : Number(args[1])
+        args[1] === undefined ? undefined : Number(args[1]),
       );
     case "split": {
       const separator = args[0] === undefined ? undefined : assertPlainString(args[0], "split");
@@ -962,13 +913,10 @@ function callStringMethod(
     case "startsWith":
       return target.startsWith(
         assertPlainString(args[0], "startsWith"),
-        args[1] === undefined ? undefined : Number(args[1])
+        args[1] === undefined ? undefined : Number(args[1]),
       );
     case "substring":
-      return target.substring(
-        Number(args[0]),
-        args[1] === undefined ? undefined : Number(args[1])
-      );
+      return target.substring(Number(args[0]), args[1] === undefined ? undefined : Number(args[1]));
     case "toLowerCase":
       return target.toLowerCase();
     case "toUpperCase":
@@ -980,10 +928,7 @@ function callStringMethod(
     case "trimStart":
       return target.trimStart();
     default:
-      throw new PureParseError(
-        `String method '${method}' is not allowed`,
-        "DISALLOWED_CALL"
-      );
+      throw new PureParseError(`String method '${method}' is not allowed`, "DISALLOWED_CALL");
   }
 }
 
@@ -1005,8 +950,5 @@ function callNumberMethod(target: number, method: string, args: unknown[]): unkn
     }
     return target.toPrecision(precision);
   }
-  throw new PureParseError(
-    `Number method '${method}' is not allowed`,
-    "DISALLOWED_CALL"
-  );
+  throw new PureParseError(`Number method '${method}' is not allowed`, "DISALLOWED_CALL");
 }

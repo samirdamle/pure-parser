@@ -6,7 +6,7 @@
 
 > Note: The npm version badge displays after the first publish to npm.
 
-Safely parse untrusted strings (such as LLM outputs, user formulas, and dynamic templates) into **pure JavaScript functions** and **presentation-only HTML**.
+Safely parse untrusted strings (such as LLM outputs, user formulas, and dynamic templates) into **pure JavaScript functions**, **presentation-only HTML**, and **presentation-only CSS**.
 
 ## Highlights
 
@@ -16,7 +16,8 @@ Safely parse untrusted strings (such as LLM outputs, user formulas, and dynamic 
 - **Resource budgets:** Enforces limits on code length, AST depth, evaluation steps, call depth, array length, string length, and object keys.
 - **Hardened HTML sanitizer:** Blocks protocol-relative URLs, adds `rel="noopener noreferrer nofollow"` to links, strips `class` by default, and rejects unsafe tag overrides.
 - **Accurate `strict` mode:** Uses `htmlparser2` policy inspection to avoid false positives on benign formatting (`<br/>`, `&amp;`, uppercase tags, single quotes).
-- **Decoupled entry points:** `@samirdamle/pure-parser/html` does not import `acorn`.
+- **Decoupled entry points:** `@samirdamle/pure-parser/html` does not import `acorn` or `postcss`. `@samirdamle/pure-parser/css` does not import `acorn` or `sanitize-html`.
+- **Safe CSS stylesheet parser:** Strips `@import`, `@font-face`, `url()`, `!important`, attribute/ID/global selectors, CSS hex escapes, and UI-redressing properties by default, with container `scope` prefixing and `parsePureStyleSheet`.
 
 ## Requirements
 
@@ -47,15 +48,21 @@ const discount = pureParser.fn<(price: number, isVip: boolean) => number>(
 discount(100, true); // 80
 
 // Safe pure JS features: optional chaining, nullish coalescing, spread, destructuring,
-// and non-mutating Array, String, Number, Math, Object, and JSON helpers.
+// default parameters, rest bindings, and non-mutating Array, String, Number, Math, Object, and JSON helpers.
 const total = parsePureFn<
-  (order: { items?: Array<{ price: number; active: boolean }> }) => number
+  (order?: { items?: Array<{ price: number; active: boolean }> }) => number
 >(
-  `(order) =>
+  `(order = { items: [] }) =>
     (order?.items ?? [])
       .filter((item) => item.active)
       .reduce((sum, item) => sum + item.price, 0)`
 );
+
+// Inspect parameters, namespaces, methods, and AST complexity without executing:
+const report = pureParser.inspectFn(
+  `(price, { tax = 0.1 } = {}) => Math.round(price * (1 + tax))`
+);
+// report => { params: ["price", "tax"], usedNamespaces: ["Math"], usedMethods: ["Math.round"], usesRandom: false, ... }
 ```
 
 #### `PureFnOptions`
@@ -115,10 +122,44 @@ const report = inspectPureHtml(`<p>a & b</p><script>evil()</script>`);
 | `maxLength` | `200_000` | Maximum input HTML length |
 | `strict` | `false` | Throw `PureParseError` (`code: "UNSAFE_HTML"`) on policy violations |
 
+### Presentation-Only CSS (`parsePureCss` / `inspectPureCss` / `parsePureStyleSheet`)
+
+```ts
+import { inspectPureCss, parsePureCss } from "@samirdamle/pure-parser/css";
+
+const safeCss = parsePureCss(
+  `@import url("https://evil.com/x.css"); body { color: red; } .card { padding: 16px; position: fixed; }`,
+  { scope: ".pp-root" },
+);
+// => '.pp-root .card {\n    padding: 16px\n}'
+
+const cssReport = inspectPureCss(`.card { color: red; position: fixed; }`);
+// cssReport.removedProperties => [{ selector: ".card", property: "position", reason: "disallowed property" }]
+```
+
+See [ADR 0003](./docs/adr/0003-pure-css-parser-and-sanitizer.md) for the full CSS security policy, defaults, and resource limits.
+
+### Combined UI Bundles (`parsePureUi` / `inspectPureUi`)
+
+```ts
+import { inspectPureUi, parsePureUi } from "@samirdamle/pure-parser";
+
+const ui = parsePureUi<(price: number) => number>(
+  {
+    html: `<div class="card evil"><p onclick="alert(1)">Price</p></div>`,
+    css: `.card { padding: 16px; position: fixed; } .evil { color: red; }`,
+    fn: `(price) => Math.round(price * 1.1)`,
+  },
+  { allowClasses: ["card"], scope: ".pp-widget" },
+);
+
+const report = inspectPureUi({ html: `<p>Hi</p>`, css: `.card { color: red; }` });
+```
+
 ## Error Handling
 
 All validation, policy, syntax, and limit failures throw `PureParseError` with:
-- `code`: structured `PureParseErrorCode` (`INVALID_INPUT`, `INPUT_TOO_LARGE`, `SYNTAX_ERROR`, `DISALLOWED_SYNTAX`, `DISALLOWED_IDENTIFIER`, `DISALLOWED_PROPERTY`, `DISALLOWED_CALL`, `DISALLOWED_GLOBAL`, `RESOURCE_LIMIT`, `VALIDATION_ERROR`, `UNSAFE_CONFIG`, `UNSAFE_HTML`)
+- `code`: structured `PureParseErrorCode` (`INVALID_INPUT`, `INPUT_TOO_LARGE`, `SYNTAX_ERROR`, `DISALLOWED_SYNTAX`, `DISALLOWED_IDENTIFIER`, `DISALLOWED_PROPERTY`, `DISALLOWED_CALL`, `DISALLOWED_GLOBAL`, `RESOURCE_LIMIT`, `VALIDATION_ERROR`, `UNSAFE_CONFIG`, `UNSAFE_HTML`, `UNSAFE_CSS`)
 - `loc`: optional `{ line, column }` for JS syntax and validation errors
 
 ## Security Model & Runtime Notes
@@ -126,7 +167,16 @@ All validation, policy, syntax, and limit failures throw `PureParseError` with:
 See [ADR 0001](./docs/adr/0001-pure-ast-interpreter-and-hardened-html-sanitizer.md) and [SECURITY.md](./SECURITY.md).
 
 - `@samirdamle/pure-parser/fn` uses zero Node-only APIs and zero `eval`/`new Function`. It runs in Node, browsers, and Edge runtimes.
-- `@samirdamle/pure-parser/html` wraps `sanitize-html` and `htmlparser2` for server-side/bundled use. For ultra-small browser-only bundles, pair with DOMPurify when DOM APIs are available.
+- `@samirdamle/pure-parser/html` wraps `sanitize-html` and `htmlparser2` for server-side/bundled use. For ultra-small browser-only bundles, sanitize directly with `DOMPurify`:
+  ```ts
+  import DOMPurify from "dompurify";
+  import { PRESENTATION_TAGS } from "@samirdamle/pure-parser/html";
+
+  const clean = DOMPurify.sanitize(dirtyHtml, {
+    ALLOWED_TAGS: [...PRESENTATION_TAGS],
+    ALLOWED_ATTR: [],
+  });
+  ```
 
 ## Migrating from v0.1.0 to v0.2.0
 
@@ -141,11 +191,14 @@ See [ADR 0001](./docs/adr/0001-pure-ast-interpreter-and-hardened-html-sanitizer.
 
 ```bash
 npm ci
+npm run lint
 npm run typecheck
 npm run build
 npm run verify:bundles
 npm run test:coverage
 ```
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) and [CHANGELOG.md](./CHANGELOG.md).
 
 ## License
 

@@ -1,6 +1,6 @@
 {
   "name": "@samirdamle/pure-parser",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Safely convert untrusted strings into pure JS functions and presentation-only HTML.",
   "keywords": [
     "pure-function",
@@ -43,6 +43,11 @@
       "types": "./dist/html.d.ts",
       "import": "./dist/html.js",
       "require": "./dist/html.cjs"
+    },
+    "./css": {
+      "types": "./dist/css.d.ts",
+      "import": "./dist/css.js",
+      "require": "./dist/css.cjs"
     }
   },
   "files": [
@@ -55,22 +60,28 @@
     "build": "tsup",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "lint": "biome check",
+    "format": "biome check --write",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.examples.json --noEmit",
-    "verify:bundles": "node -e \"import('node:fs').then(fs => { const html = fs.readFileSync('dist/html.js','utf8'); if (html.includes('acorn')) throw new Error('html bundle imports acorn'); for (const m of html.matchAll(/chunk-[A-Za-z0-9]+\\.js/g)) { const chunk = fs.readFileSync('dist/' + m[0],'utf8'); if (chunk.includes('acorn')) throw new Error('html chunk ' + m[0] + ' imports acorn'); } console.log('Bundle isolation OK'); })\"",
-    "prepublishOnly": "npm run typecheck && npm run test:coverage && npm run build && npm run verify:bundles"
+    "verify:bundles": "node -e \"import('node:fs').then(fs => { const check = (entry, banned) => { const src = fs.readFileSync('dist/' + entry, 'utf8'); for (const b of banned) { if (src.includes(b)) throw new Error(entry + ' imports ' + b); } for (const m of src.matchAll(/chunk-[A-Za-z0-9]+\\.js/g)) { const chunk = fs.readFileSync('dist/' + m[0], 'utf8'); for (const b of banned) { if (chunk.includes(b)) throw new Error(entry + ' chunk ' + m[0] + ' imports ' + b); } } }; check('html.js', ['acorn', 'postcss']); check('css.js', ['acorn', 'sanitize-html']); console.log('Bundle isolation OK'); })\"",
+    "prepublishOnly": "npm run lint && npm run typecheck && npm run build && npm run verify:bundles && npm run test:coverage"
   },
   "dependencies": {
     "acorn": "^8.14.0",
     "htmlparser2": "^12.0.0",
+    "postcss": "^8.5.27",
     "sanitize-html": "^2.14.0"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
+    "@biomejs/biome": "^2.6.12",
+    "@types/node": "^26.6.12",
     "@types/sanitize-html": "^2.13.0",
-    "@vitest/coverage-v8": "^2.1.8",
-    "tsup": "^8.3.5",
+    "@vitest/coverage-v8": "^5.1.2",
+    "fast-check": "^5.0.1",
+    "tsup": "^9.0.0",
     "typescript": "^5.7.2",
-    "vitest": "^2.1.8"
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=22.12.0"

@@ -3,10 +3,7 @@ import sanitizeHtml from "sanitize-html";
 import { PureParseError } from "./errors";
 
 export type ClassAllowlist =
-  | boolean
-  | string[]
-  | RegExp
-  | ((className: string, tag: string) => boolean);
+  boolean | string[] | RegExp | ((className: string, tag: string) => boolean);
 
 export interface PureHtmlOptions {
   /** Override the default list of safe presentation tags */
@@ -36,11 +33,35 @@ export interface PureHtmlReport {
 }
 
 export const PRESENTATION_TAGS: readonly string[] = [
-  "h1", "h2", "h3", "h4", "h5", "h6",
-  "p", "br", "hr", "div", "span",
-  "b", "i", "strong", "em", "u", "s", "code", "pre", "blockquote",
-  "ul", "ol", "li",
-  "table", "thead", "tbody", "tr", "th", "td",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "p",
+  "br",
+  "hr",
+  "div",
+  "span",
+  "b",
+  "i",
+  "strong",
+  "em",
+  "u",
+  "s",
+  "code",
+  "pre",
+  "blockquote",
+  "ul",
+  "ol",
+  "li",
+  "table",
+  "thead",
+  "tbody",
+  "tr",
+  "th",
+  "td",
 ];
 
 export const INHERENTLY_UNSAFE_TAGS: ReadonlySet<string> = new Set([
@@ -64,12 +85,7 @@ export const INHERENTLY_UNSAFE_TAGS: ReadonlySet<string> = new Set([
   "template",
 ]);
 
-const UNSAFE_SCHEMES: ReadonlySet<string> = new Set([
-  "javascript",
-  "vbscript",
-  "data",
-  "file",
-]);
+const UNSAFE_SCHEMES: ReadonlySet<string> = new Set(["javascript", "vbscript", "data", "file"]);
 
 const URL_ATTRIBUTES: ReadonlySet<string> = new Set([
   "href",
@@ -84,7 +100,7 @@ const DEFAULT_MAX_HTML_LENGTH = 200_000;
 const LINK_REL = "noopener noreferrer nofollow";
 
 function buildClassPredicate(
-  allowClasses: ClassAllowlist | undefined
+  allowClasses: ClassAllowlist | undefined,
 ): ((className: string, tag: string) => boolean) | null {
   if (!allowClasses) {
     return null;
@@ -114,7 +130,7 @@ function normalizeUrlForSchemeCheck(rawUrl: string): string {
 function detectDisallowedScheme(
   rawUrl: string,
   allowedSchemes: ReadonlySet<string>,
-  allowProtocolRelative: boolean
+  allowProtocolRelative: boolean,
 ): string | null {
   const normalized = normalizeUrlForSchemeCheck(rawUrl);
   if (normalized.startsWith("//")) {
@@ -122,7 +138,7 @@ function detectDisallowedScheme(
   }
 
   const schemeMatch = normalized.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):/);
-  if (schemeMatch && schemeMatch[1]) {
+  if (schemeMatch?.[1]) {
     const scheme = schemeMatch[1].toLowerCase();
     return allowedSchemes.has(scheme) ? null : scheme;
   }
@@ -141,8 +157,7 @@ function resolveHtmlPolicy(options: PureHtmlOptions) {
   const allowProtocolRelative = Boolean(options.allowProtocolRelative);
 
   const rawTags =
-    options.allowedTags ??
-    (allowLinks ? [...PRESENTATION_TAGS, "a"] : [...PRESENTATION_TAGS]);
+    options.allowedTags ?? (allowLinks ? [...PRESENTATION_TAGS, "a"] : [...PRESENTATION_TAGS]);
   const tags = Array.from(new Set(rawTags.map((tag) => tag.toLowerCase())));
 
   if (!allowUnsafeTags) {
@@ -150,20 +165,20 @@ function resolveHtmlPolicy(options: PureHtmlOptions) {
       if (INHERENTLY_UNSAFE_TAGS.has(tag)) {
         throw new PureParseError(
           `Tag '<${tag}>' is inherently unsafe. Set allowUnsafeTags: true to opt in`,
-          "UNSAFE_CONFIG"
+          "UNSAFE_CONFIG",
         );
       }
     }
   }
 
   const schemes = Array.from(
-    new Set((options.allowedSchemes ?? DEFAULT_ALLOWED_SCHEMES).map((s) => s.toLowerCase()))
+    new Set((options.allowedSchemes ?? DEFAULT_ALLOWED_SCHEMES).map((s) => s.toLowerCase())),
   );
   for (const scheme of schemes) {
     if (UNSAFE_SCHEMES.has(scheme)) {
       throw new PureParseError(
         `URL scheme '${scheme}:' is unsafe and cannot be allowed`,
-        "UNSAFE_CONFIG"
+        "UNSAFE_CONFIG",
       );
     }
   }
@@ -188,7 +203,7 @@ function resolveHtmlPolicy(options: PureHtmlOptions) {
 function filterClasses(
   rawValue: string | undefined,
   tagName: string,
-  classPredicate: ((className: string, tag: string) => boolean) | null
+  classPredicate: ((className: string, tag: string) => boolean) | null,
 ): { kept: string | undefined; droppedAny: boolean } {
   if (!rawValue || !classPredicate) {
     return { kept: undefined, droppedAny: Boolean(rawValue) };
@@ -211,10 +226,7 @@ function filterClasses(
   };
 }
 
-export function inspectPureHtml(
-  dirtyHtml: string,
-  options: PureHtmlOptions = {}
-): PureHtmlReport {
+export function inspectPureHtml(dirtyHtml: string, options: PureHtmlOptions = {}): PureHtmlReport {
   if (typeof dirtyHtml !== "string") {
     throw new PureParseError("HTML input must be a string", "INVALID_INPUT");
   }
@@ -223,7 +235,7 @@ export function inspectPureHtml(
   if (dirtyHtml.length > policy.maxLength) {
     throw new PureParseError(
       `HTML input length ${dirtyHtml.length} exceeds limit (${policy.maxLength})`,
-      "INPUT_TOO_LARGE"
+      "INPUT_TOO_LARGE",
     );
   }
 
@@ -243,7 +255,7 @@ export function inspectPureHtml(
               const badScheme = detectDisallowedScheme(
                 attrVal,
                 policy.allowedSchemeSet,
-                policy.allowProtocolRelative
+                policy.allowProtocolRelative,
               );
               if (badScheme) {
                 removedSchemes.push(badScheme);
@@ -268,7 +280,7 @@ export function inspectPureHtml(
               const badScheme = detectDisallowedScheme(
                 attrVal,
                 policy.allowedSchemeSet,
-                policy.allowProtocolRelative
+                policy.allowProtocolRelative,
               );
               if (badScheme) {
                 removedSchemes.push(badScheme);
@@ -285,7 +297,7 @@ export function inspectPureHtml(
             const badScheme = detectDisallowedScheme(
               attrVal,
               policy.allowedSchemeSet,
-              policy.allowProtocolRelative
+              policy.allowProtocolRelative,
             );
             if (badScheme) {
               removedSchemes.push(badScheme);
@@ -295,12 +307,15 @@ export function inspectPureHtml(
         }
       },
     },
-    { decodeEntities: true, lowerCaseTags: true, lowerCaseAttributeNames: true }
+    { decodeEntities: true, lowerCaseTags: true, lowerCaseAttributeNames: true },
   );
   parser.write(dirtyHtml);
   parser.end();
 
-  const applyClassFilter = (tagName: string, attribs: sanitizeHtml.Attributes): sanitizeHtml.Attributes => {
+  const applyClassFilter = (
+    tagName: string,
+    attribs: sanitizeHtml.Attributes,
+  ): sanitizeHtml.Attributes => {
     if (!("class" in attribs)) {
       return attribs;
     }
@@ -328,7 +343,7 @@ export function inspectPureHtml(
         detectDisallowedScheme(
           nextAttribs.href,
           policy.allowedSchemeSet,
-          policy.allowProtocolRelative
+          policy.allowProtocolRelative,
         ) === null
       ) {
         nextAttribs.rel = LINK_REL;
@@ -361,9 +376,7 @@ export function inspectPureHtml(
   });
 
   const changed =
-    removedTags.length > 0 ||
-    removedAttributes.length > 0 ||
-    removedSchemes.length > 0;
+    removedTags.length > 0 || removedAttributes.length > 0 || removedSchemes.length > 0;
 
   return {
     html,
@@ -379,7 +392,7 @@ export function parsePureHtml(dirtyHtml: string, options: PureHtmlOptions = {}):
   if (options.strict && report.changed) {
     throw new PureParseError(
       "HTML input contained disallowed tags, attributes, or unsafe URL schemes",
-      "UNSAFE_HTML"
+      "UNSAFE_HTML",
     );
   }
   return report.html;

@@ -5,18 +5,13 @@ import {
   callInstanceMethod,
   callStaticMethod,
   isPureClosure,
+  type PureClosure,
   readStaticProperty,
+  type Scope,
   STATIC_NAMESPACES,
   toSafeString,
-  type PureClosure,
-  type Scope,
 } from "./builtins";
-import {
-  assertSafeKey,
-  defineSafeProp,
-  isPlainObject,
-  type ExecutionBudget,
-} from "./limits";
+import { assertSafeKey, defineSafeProp, type ExecutionBudget, isPlainObject } from "./limits";
 import { extractStaticKey } from "./validate";
 
 type AnyNode = Node & Record<string, unknown>;
@@ -55,59 +50,79 @@ function lookupIdentifier(scope: Scope, name: string): unknown {
   }
   throw new PureParseError(
     `Reference to unbound identifier '${name}' is blocked`,
-    "DISALLOWED_IDENTIFIER"
+    "DISALLOWED_IDENTIFIER",
   );
 }
 
-function bindPattern(
-  pattern: AnyNode,
-  value: unknown,
-  bindings: Map<string, unknown>,
-  budget: ExecutionBudget
-): void {
-  budget.consumeStep();
+function bindPattern(pattern: AnyNode, value: unknown, scope: Scope, ctx: EvalContext): void {
+  ctx.budget.consumeStep();
   switch (pattern.type) {
     case "Identifier":
-      bindings.set(String(pattern.name), value);
+      scope.bindings.set(String(pattern.name), value);
+      return;
+    case "AssignmentPattern": {
+      const resolved =
+        value === undefined ? evalExpression(asNode(pattern.right), scope, ctx) : value;
+      bindPattern(asNode(pattern.left), resolved, scope, ctx);
+      return;
+    }
+    case "RestElement":
+      bindPattern(asNode(pattern.argument), value, scope, ctx);
       return;
     case "ObjectPattern": {
       if (!isPlainObject(value) && !Array.isArray(value)) {
-        throw new PureParseError(
-          "Cannot destructure non-object value",
-          "INVALID_INPUT"
-        );
+        throw new PureParseError("Cannot destructure non-object value", "INVALID_INPUT");
       }
+      const usedKeys = new Set<string>();
       for (const prop of asNodeArray(pattern.properties)) {
+        if (prop.type === "RestElement") {
+          const rest: Record<string, unknown> = {};
+          let count = 0;
+          for (const key of Object.keys(value)) {
+            if (usedKeys.has(key)) {
+              continue;
+            }
+            ctx.budget.consumeStep();
+            assertSafeKey(key);
+            count += 1;
+            ctx.budget.assertObjectKeys(count);
+            defineSafeProp(rest, key, (value as Record<string, unknown>)[key]);
+          }
+          bindPattern(asNode(prop.argument), rest, scope, ctx);
+          continue;
+        }
         const key = extractStaticKey(asNode(prop.key));
         assertSafeKey(key);
-        const propVal = Object.prototype.hasOwnProperty.call(value, key)
+        usedKeys.add(key);
+        const propVal = Object.hasOwn(value, key)
           ? (value as Record<string, unknown>)[key]
           : undefined;
-        bindPattern(asNode(prop.value), propVal, bindings, budget);
+        bindPattern(asNode(prop.value), propVal, scope, ctx);
       }
       return;
     }
     case "ArrayPattern": {
       if (!Array.isArray(value)) {
-        throw new PureParseError(
-          "Cannot destructure non-array value",
-          "INVALID_INPUT"
-        );
+        throw new PureParseError("Cannot destructure non-array value", "INVALID_INPUT");
       }
       const elements = asNodeArray(pattern.elements);
       for (let i = 0; i < elements.length; i += 1) {
         const el = elements[i];
-        if (el !== null && el !== undefined) {
-          bindPattern(el, value[i], bindings, budget);
+        if (el === null || el === undefined) {
+          continue;
         }
+        if (el.type === "RestElement") {
+          const rest = value.slice(i);
+          ctx.budget.assertArrayLength(rest.length);
+          bindPattern(asNode(el.argument), rest, scope, ctx);
+          return;
+        }
+        bindPattern(el, value[i], scope, ctx);
       }
       return;
     }
     default:
-      throw new PureParseError(
-        `Unsupported pattern syntax: ${pattern.type}`,
-        "DISALLOWED_SYNTAX"
-      );
+      throw new PureParseError(`Unsupported pattern syntax: ${pattern.type}`, "DISALLOWED_SYNTAX");
   }
 }
 
@@ -116,10 +131,7 @@ export interface EvalContext {
   allowRandom: boolean;
 }
 
-export function createClosure(
-  arrowNode: AnyNode,
-  env: Scope
-): PureClosure {
+export function createClosure(arrowNode: AnyNode, env: Scope): PureClosure {
   return {
     __kind: "PureClosure",
     params: asNodeArray(arrowNode.params),
@@ -128,16 +140,19 @@ export function createClosure(
   };
 }
 
-export function invokeClosure(
-  closure: PureClosure,
-  args: unknown[],
-  ctx: EvalContext
-): unknown {
+export function invokeClosure(closure: PureClosure, args: unknown[], ctx: EvalContext): unknown {
   ctx.budget.enterCall();
   try {
     const scope: Scope = { parent: closure.env, bindings: new Map() };
     for (let i = 0; i < closure.params.length; i += 1) {
-      bindPattern(asNode(closure.params[i]), args[i], scope.bindings, ctx.budget);
+      const param = asNode(closure.params[i]);
+      if (param.type === "RestElement") {
+        const rest = args.slice(i);
+        ctx.budget.assertArrayLength(rest.length);
+        bindPattern(asNode(param.argument), rest, scope, ctx);
+        break;
+      }
+      bindPattern(param, args[i], scope, ctx);
     }
 
     const body = asNode(closure.body);
@@ -151,11 +166,7 @@ export function invokeClosure(
   }
 }
 
-function evalBlock(
-  block: AnyNode,
-  parentScope: Scope,
-  ctx: EvalContext
-): ReturnSignal | undefined {
+function evalBlock(block: AnyNode, parentScope: Scope, ctx: EvalContext): ReturnSignal | undefined {
   const scope: Scope = { parent: parentScope, bindings: new Map() };
   for (const stmt of asNodeArray(block.body)) {
     ctx.budget.consumeStep();
@@ -163,14 +174,12 @@ function evalBlock(
       case "VariableDeclaration": {
         for (const decl of asNodeArray(stmt.declarations)) {
           const val = evalExpression(asNode(decl.init), scope, ctx);
-          bindPattern(asNode(decl.id), val, scope.bindings, ctx.budget);
+          bindPattern(asNode(decl.id), val, scope, ctx);
         }
         break;
       }
       case "ReturnStatement": {
-        const value = stmt.argument
-          ? evalExpression(asNode(stmt.argument), scope, ctx)
-          : undefined;
+        const value = stmt.argument ? evalExpression(asNode(stmt.argument), scope, ctx) : undefined;
         return { __return: true, value };
       }
       case "BlockStatement": {
@@ -181,35 +190,22 @@ function evalBlock(
         break;
       }
       default:
-        throw new PureParseError(
-          `Disallowed statement syntax: ${stmt.type}`,
-          "DISALLOWED_SYNTAX"
-        );
+        throw new PureParseError(`Disallowed statement syntax: ${stmt.type}`, "DISALLOWED_SYNTAX");
     }
   }
   return undefined;
 }
 
-function readMemberProperty(
-  target: unknown,
-  rawKey: unknown,
-  optional: boolean
-): unknown {
+function readMemberProperty(target: unknown, rawKey: unknown, optional: boolean): unknown {
   if (target === null || target === undefined) {
     if (optional) {
       return SHORT_CIRCUIT;
     }
-    throw new PureParseError(
-      `Cannot read property of ${String(target)}`,
-      "INVALID_INPUT"
-    );
+    throw new PureParseError(`Cannot read property of ${String(target)}`, "INVALID_INPUT");
   }
 
   if (typeof rawKey !== "string" && typeof rawKey !== "number") {
-    throw new PureParseError(
-      "Property key must be a string or number",
-      "DISALLOWED_PROPERTY"
-    );
+    throw new PureParseError("Property key must be a string or number", "DISALLOWED_PROPERTY");
   }
 
   const key = String(rawKey);
@@ -230,26 +226,19 @@ function readMemberProperty(
     if (key === "length") {
       return target.length;
     }
-    return Object.prototype.hasOwnProperty.call(target, key)
+    return Object.hasOwn(target, key)
       ? (target as unknown as Record<string, unknown>)[key]
       : undefined;
   }
 
   if (isPlainObject(target)) {
-    return Object.prototype.hasOwnProperty.call(target, key)
-      ? target[key]
-      : undefined;
+    return Object.hasOwn(target, key) ? target[key] : undefined;
   }
 
   return undefined;
 }
 
-function evalChainable(
-  node: AnyNode,
-  scope: Scope,
-  ctx: EvalContext,
-  inChain: boolean
-): unknown {
+function evalChainable(node: AnyNode, scope: Scope, ctx: EvalContext, inChain: boolean): unknown {
   ctx.budget.consumeStep();
 
   if (node.type === "MemberExpression") {
@@ -258,9 +247,7 @@ function evalChainable(
       return readStaticProperty(String(obj.name), String(asNode(node.property).name));
     }
 
-    const target = inChain
-      ? evalChainable(obj, scope, ctx, true)
-      : evalExpression(obj, scope, ctx);
+    const target = inChain ? evalChainable(obj, scope, ctx, true) : evalExpression(obj, scope, ctx);
     if (target === SHORT_CIRCUIT) {
       return SHORT_CIRCUIT;
     }
@@ -311,7 +298,7 @@ function evalChainable(
           args,
           ctx.budget,
           invoker,
-          ctx.allowRandom
+          ctx.allowRandom,
         );
       }
 
@@ -337,13 +324,10 @@ function evalBinary(
   operator: string,
   left: unknown,
   right: unknown,
-  budget: ExecutionBudget
+  budget: ExecutionBudget,
 ): unknown {
   if (isPureClosure(left) || isPureClosure(right)) {
-    throw new PureParseError(
-      "Closures cannot be used as binary operands",
-      "DISALLOWED_SYNTAX"
-    );
+    throw new PureParseError("Closures cannot be used as binary operands", "DISALLOWED_SYNTAX");
   }
   switch (operator) {
     case "+": {
@@ -398,11 +382,7 @@ function evalBinary(
   }
 }
 
-export function evalExpression(
-  node: AnyNode,
-  scope: Scope,
-  ctx: EvalContext
-): unknown {
+export function evalExpression(node: AnyNode, scope: Scope, ctx: EvalContext): unknown {
   ctx.budget.consumeStep();
 
   switch (node.type) {
@@ -454,7 +434,7 @@ export function evalExpression(
         default:
           throw new PureParseError(
             `Disallowed unary operator '${String(node.operator)}'`,
-            "DISALLOWED_SYNTAX"
+            "DISALLOWED_SYNTAX",
           );
       }
     }
@@ -502,13 +482,13 @@ export function evalExpression(
           if (!isPlainObject(spreadVal) && !Array.isArray(spreadVal)) {
             throw new PureParseError(
               "Object spread expects a plain object or array",
-              "INVALID_INPUT"
+              "INVALID_INPUT",
             );
           }
           for (const key of Object.keys(spreadVal)) {
             ctx.budget.consumeStep();
             assertSafeKey(key);
-            if (!Object.prototype.hasOwnProperty.call(out, key)) {
+            if (!Object.hasOwn(out, key)) {
               keyCount += 1;
               ctx.budget.assertObjectKeys(keyCount);
             }
@@ -519,7 +499,7 @@ export function evalExpression(
         const key = extractStaticKey(asNode(prop.key));
         assertSafeKey(key);
         const value = evalExpression(asNode(prop.value), scope, ctx);
-        if (!Object.prototype.hasOwnProperty.call(out, key)) {
+        if (!Object.hasOwn(out, key)) {
           keyCount += 1;
           ctx.budget.assertObjectKeys(keyCount);
         }
@@ -543,9 +523,6 @@ export function evalExpression(
       return result;
     }
     default:
-      throw new PureParseError(
-        `Disallowed syntax: ${node.type}`,
-        "DISALLOWED_SYNTAX"
-      );
+      throw new PureParseError(`Disallowed syntax: ${node.type}`, "DISALLOWED_SYNTAX");
   }
 }

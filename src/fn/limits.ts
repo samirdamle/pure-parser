@@ -50,10 +50,7 @@ export function resolveLimits(partial?: Partial<PureFnLimits>): PureFnLimits {
 
   for (const [name, value] of Object.entries(limits)) {
     if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
-      throw new PureParseError(
-        `Limit '${name}' must be a positive integer`,
-        "UNSAFE_CONFIG"
-      );
+      throw new PureParseError(`Limit '${name}' must be a positive integer`, "UNSAFE_CONFIG");
     }
   }
 
@@ -62,19 +59,11 @@ export function resolveLimits(partial?: Partial<PureFnLimits>): PureFnLimits {
 
 export function assertSafeKey(key: string, loc?: SourceLocation): void {
   if (BLOCKED_PROPS.has(key)) {
-    throw new PureParseError(
-      `Access to property '${key}' is blocked`,
-      "DISALLOWED_PROPERTY",
-      loc
-    );
+    throw new PureParseError(`Access to property '${key}' is blocked`, "DISALLOWED_PROPERTY", loc);
   }
 }
 
-export function defineSafeProp(
-  target: Record<string, unknown>,
-  key: string,
-  value: unknown
-): void {
+export function defineSafeProp(target: Record<string, unknown>, key: string, value: unknown): void {
   assertSafeKey(key);
   Object.defineProperty(target, key, {
     value,
@@ -103,7 +92,7 @@ export class ExecutionBudget {
     if (this.steps > this.limits.maxSteps) {
       throw new PureParseError(
         `Execution exceeded step budget (${this.limits.maxSteps})`,
-        "RESOURCE_LIMIT"
+        "RESOURCE_LIMIT",
       );
     }
   }
@@ -113,7 +102,7 @@ export class ExecutionBudget {
     if (this.callDepth > this.limits.maxCallDepth) {
       throw new PureParseError(
         `Execution exceeded call depth limit (${this.limits.maxCallDepth})`,
-        "RESOURCE_LIMIT"
+        "RESOURCE_LIMIT",
       );
     }
   }
@@ -126,7 +115,7 @@ export class ExecutionBudget {
     if (length > this.limits.maxArrayLength) {
       throw new PureParseError(
         `Array length ${length} exceeds limit (${this.limits.maxArrayLength})`,
-        "RESOURCE_LIMIT"
+        "RESOURCE_LIMIT",
       );
     }
   }
@@ -135,7 +124,7 @@ export class ExecutionBudget {
     if (length > this.limits.maxStringLength) {
       throw new PureParseError(
         `String length ${length} exceeds limit (${this.limits.maxStringLength})`,
-        "RESOURCE_LIMIT"
+        "RESOURCE_LIMIT",
       );
     }
   }
@@ -144,7 +133,7 @@ export class ExecutionBudget {
     if (count > this.limits.maxObjectKeys) {
       throw new PureParseError(
         `Object key count ${count} exceeds limit (${this.limits.maxObjectKeys})`,
-        "RESOURCE_LIMIT"
+        "RESOURCE_LIMIT",
       );
     }
   }
@@ -154,12 +143,12 @@ export function clonePureData(
   value: unknown,
   limits: PureFnLimits,
   seen: WeakSet<object> = new WeakSet(),
-  depth = 0
+  depth = 0,
 ): unknown {
   if (depth > limits.maxAstDepth) {
     throw new PureParseError(
       `Data nesting depth exceeds limit (${limits.maxAstDepth})`,
-      "RESOURCE_LIMIT"
+      "RESOURCE_LIMIT",
     );
   }
 
@@ -176,7 +165,7 @@ export function clonePureData(
     if (value.length > limits.maxStringLength) {
       throw new PureParseError(
         `String length ${value.length} exceeds limit (${limits.maxStringLength})`,
-        "RESOURCE_LIMIT"
+        "RESOURCE_LIMIT",
       );
     }
     return value;
@@ -185,14 +174,14 @@ export function clonePureData(
   if (typeof value !== "object") {
     throw new PureParseError(
       `Unsupported value type '${typeof value}'. Only plain data values are allowed`,
-      "INVALID_INPUT"
+      "INVALID_INPUT",
     );
   }
 
   if (seen.has(value)) {
     throw new PureParseError(
       "Circular references are not allowed in pure function inputs or outputs",
-      "INVALID_INPUT"
+      "INVALID_INPUT",
     );
   }
 
@@ -200,7 +189,7 @@ export function clonePureData(
     if (value.length > limits.maxArrayLength) {
       throw new PureParseError(
         `Array length ${value.length} exceeds limit (${limits.maxArrayLength})`,
-        "RESOURCE_LIMIT"
+        "RESOURCE_LIMIT",
       );
     }
     seen.add(value);
@@ -215,7 +204,7 @@ export function clonePureData(
   if (!isPlainObject(value)) {
     throw new PureParseError(
       "Only plain objects and arrays are allowed as pure function data",
-      "INVALID_INPUT"
+      "INVALID_INPUT",
     );
   }
 
@@ -223,7 +212,7 @@ export function clonePureData(
   if (keys.length > limits.maxObjectKeys) {
     throw new PureParseError(
       `Object key count ${keys.length} exceeds limit (${limits.maxObjectKeys})`,
-      "RESOURCE_LIMIT"
+      "RESOURCE_LIMIT",
     );
   }
 

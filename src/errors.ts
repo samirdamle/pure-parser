@@ -10,7 +10,8 @@ export type PureParseErrorCode =
   | "RESOURCE_LIMIT"
   | "VALIDATION_ERROR"
   | "UNSAFE_CONFIG"
-  | "UNSAFE_HTML";
+  | "UNSAFE_HTML"
+  | "UNSAFE_CSS";
 
 export interface SourceLocation {
   line: number;
@@ -24,7 +25,7 @@ export class PureParseError extends Error {
   constructor(
     message: string,
     code: PureParseErrorCode = "DISALLOWED_SYNTAX",
-    loc?: SourceLocation
+    loc?: SourceLocation,
   ) {
     super(message);
     this.name = "PureParseError";

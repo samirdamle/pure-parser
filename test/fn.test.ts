@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsePureFn, pureParser, PureParseError } from "../src";
+import { PureParseError, parsePureFn, pureParser } from "../src";
 
 describe("parsePureFn functional subset", () => {
   it("evaluates block and concise arrow functions with comments", () => {
@@ -17,7 +17,8 @@ describe("parsePureFn functional subset", () => {
   });
 
   it("supports nested const blocks, return without value, and undefined", () => {
-    const fn = parsePureFn<(flag: boolean) => number | undefined>(`
+    const fn = parsePureFn<(flag: boolean) => number | undefined>(
+      `
       (flag) => {
         const base = 10;
         {
@@ -27,7 +28,8 @@ describe("parsePureFn functional subset", () => {
         }
         return flag ? base : undefined;
       }
-    `.replace("if_not_used: {\n          }", ""));
+    `.replace("if_not_used: {\n          }", ""),
+    );
     expect(fn(true)).toBe(10);
     expect(fn(false)).toBeUndefined();
 
@@ -45,7 +47,7 @@ describe("parsePureFn functional subset", () => {
       `({ user: { name }, scores: [first, , third] }) => {
         const total = first + third;
         return \`\${name}: \${total}\`;
-      }`
+      }`,
     );
     expect(fn({ user: { name: "Ada" }, scores: [10, 99, 15] })).toBe("Ada: 25");
   });
@@ -68,7 +70,7 @@ describe("parsePureFn functional subset", () => {
         math: (2 ** 3) + (5 % 2) + (4 >> 1) + (1 << 2) + (3 & 1) + (2 | 1) + (5 ^ 1) - 1 + (+1) + (-1),
         cmp: (1 == 1) && (1 != 2) && (1 === 1) && (1 !== 2) && (1 < 2) && (2 <= 2) && (3 > 2) && (3 >= 3) && !false,
         kind: typeof (data?.profile?.city ?? "x")
-      })`
+      })`,
     );
     expect(fn(null)).toEqual({
       city: "unknown",
@@ -89,11 +91,13 @@ describe("parsePureFn functional subset", () => {
   });
 
   it("supports array and object spread safely", () => {
-    const fn = parsePureFn<(a: number[], b: { x: number }) => { arr: number[]; obj: Record<string, number> }>(
+    const fn = parsePureFn<
+      (a: number[], b: { x: number }) => { arr: number[]; obj: Record<string, number> }
+    >(
       `(a, b) => ({
         arr: [...a, 4, 5],
         obj: { ...b, y: 2 }
-      })`
+      })`,
     );
     expect(fn([1, 2, 3], { x: 1 })).toEqual({
       arr: [1, 2, 3, 4, 5],
@@ -196,7 +200,7 @@ describe("parsePureFn functional subset", () => {
         prec: n.toPrecision(3)
       })
     `);
-    expect(fn("Hello", 3.14159)).toEqual({
+    expect(fn("Hello", Math.PI)).toEqual({
       lower: "hello",
       upper: "HELLO",
       trimmed: "hi",
@@ -316,28 +320,22 @@ describe("parsePureFn functional subset", () => {
     });
     expect(fn(10)).toBe(20);
     expect(() => (fn as unknown as (x: string) => number)("bad")).toThrow(
-      expect.objectContaining({ code: "VALIDATION_ERROR" })
+      expect.objectContaining({ code: "VALIDATION_ERROR" }),
     );
-    expect(() => fn(80)).toThrow(
-      expect.objectContaining({ code: "VALIDATION_ERROR" })
-    );
+    expect(() => fn(80)).toThrow(expect.objectContaining({ code: "VALIDATION_ERROR" }));
   });
 
   it("validates non-string input, empty input, syntax errors, and multiple statements", () => {
     expect(() => parsePureFn(123 as unknown as string)).toThrow(
-      expect.objectContaining({ code: "INVALID_INPUT" })
+      expect.objectContaining({ code: "INVALID_INPUT" }),
     );
-    expect(() => parsePureFn("   ")).toThrow(
-      expect.objectContaining({ code: "SYNTAX_ERROR" })
-    );
-    expect(() => parsePureFn("() => {")).toThrow(
-      expect.objectContaining({ code: "SYNTAX_ERROR" })
-    );
+    expect(() => parsePureFn("   ")).toThrow(expect.objectContaining({ code: "SYNTAX_ERROR" }));
+    expect(() => parsePureFn("() => {")).toThrow(expect.objectContaining({ code: "SYNTAX_ERROR" }));
     expect(() => parsePureFn("() => 1; () => 2")).toThrow(
-      expect.objectContaining({ code: "SYNTAX_ERROR" })
+      expect.objectContaining({ code: "SYNTAX_ERROR" }),
     );
     expect(() => parsePureFn("const x = 1;")).toThrow(
-      expect.objectContaining({ code: "DISALLOWED_SYNTAX" })
+      expect.objectContaining({ code: "DISALLOWED_SYNTAX" }),
     );
   });
 });

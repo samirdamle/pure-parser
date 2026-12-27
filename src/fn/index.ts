@@ -1,14 +1,9 @@
-import { parse, type Node, type Program } from "acorn";
+import { type Node, type Program, parse } from "acorn";
 import { PureParseError } from "../errors";
 import { isPureClosure, type Scope } from "./builtins";
 import { createClosure, invokeClosure } from "./eval";
-import {
-  clonePureData,
-  ExecutionBudget,
-  resolveLimits,
-  type PureFnLimits,
-} from "./limits";
-import { validateArrowFunction } from "./validate";
+import { clonePureData, ExecutionBudget, type PureFnLimits, resolveLimits } from "./limits";
+import { createFnStats, validateArrowFunction } from "./validate";
 
 export interface PureFnOptions<Args extends unknown[] = unknown[], Result = unknown> {
   /** Override resource limits (DoS budgets) */
@@ -21,13 +16,23 @@ export interface PureFnOptions<Args extends unknown[] = unknown[], Result = unkn
   validateResult?: (result: unknown) => Result;
 }
 
-export { DEFAULT_PURE_FN_LIMITS } from "./limits";
-export type { PureFnLimits } from "./limits";
+export interface PureFnReport {
+  params: string[];
+  usedNamespaces: string[];
+  usedMethods: string[];
+  usesRandom: boolean;
+  astDepth: number;
+  nodeCount: number;
+}
 
-export function parsePureFn<T extends (...args: never[]) => unknown>(
+export type { PureFnLimits } from "./limits";
+export { DEFAULT_PURE_FN_LIMITS } from "./limits";
+
+function parseAndValidate(
   code: string,
-  options: PureFnOptions<Parameters<T>, ReturnType<T>> = {}
-): T {
+  options: { limits?: Partial<PureFnLimits>; allowRandom?: boolean },
+  collectStats: boolean,
+) {
   if (typeof code !== "string") {
     throw new PureParseError("Input code must be a string", "INVALID_INPUT");
   }
@@ -38,7 +43,7 @@ export function parsePureFn<T extends (...args: never[]) => unknown>(
   if (code.length > limits.maxCodeLength) {
     throw new PureParseError(
       `Input code length ${code.length} exceeds limit (${limits.maxCodeLength})`,
-      "INPUT_TOO_LARGE"
+      "INPUT_TOO_LARGE",
     );
   }
 
@@ -56,17 +61,13 @@ export function parsePureFn<T extends (...args: never[]) => unknown>(
     });
   } catch (err) {
     const parseErr = err as Error & { loc?: { line: number; column: number } };
-    throw new PureParseError(
-      `Syntax error: ${parseErr.message}`,
-      "SYNTAX_ERROR",
-      parseErr.loc
-    );
+    throw new PureParseError(`Syntax error: ${parseErr.message}`, "SYNTAX_ERROR", parseErr.loc);
   }
 
   if (program.body.length !== 1) {
     throw new PureParseError(
       "Input must contain exactly one arrow function expression",
-      "SYNTAX_ERROR"
+      "SYNTAX_ERROR",
     );
   }
 
@@ -74,13 +75,38 @@ export function parsePureFn<T extends (...args: never[]) => unknown>(
   if (firstStmt.type !== "ExpressionStatement" || !firstStmt.expression) {
     throw new PureParseError(
       "Only synchronous arrow function expressions are allowed",
-      "DISALLOWED_SYNTAX"
+      "DISALLOWED_SYNTAX",
     );
   }
 
   const arrowNode = firstStmt.expression as Node & Record<string, unknown>;
   const rootScopes: Set<string>[] = [new Set<string>()];
-  validateArrowFunction(arrowNode, rootScopes, { limits, allowRandom }, 0);
+  const stats = collectStats ? createFnStats() : undefined;
+  validateArrowFunction(arrowNode, rootScopes, { limits, allowRandom, stats }, 0);
+
+  return { arrowNode, limits, allowRandom, stats };
+}
+
+export function inspectPureFn(
+  code: string,
+  options: Pick<PureFnOptions, "limits" | "allowRandom"> = {},
+): PureFnReport {
+  const { stats } = parseAndValidate(code, options, true);
+  return {
+    params: stats!.params,
+    usedNamespaces: Array.from(stats!.usedNamespaces).sort(),
+    usedMethods: Array.from(stats!.usedMethods).sort(),
+    usesRandom: stats!.usesRandom,
+    astDepth: stats!.maxDepth,
+    nodeCount: stats!.nodeCount,
+  };
+}
+
+export function parsePureFn<T extends (...args: never[]) => unknown>(
+  code: string,
+  options: PureFnOptions<Parameters<T>, ReturnType<T>> = {},
+): T {
+  const { arrowNode, limits, allowRandom } = parseAndValidate(code, options, false);
 
   const rootEnv: Scope = { parent: null, bindings: new Map() };
   const closure = createClosure(arrowNode, rootEnv);
@@ -94,7 +120,7 @@ export function parsePureFn<T extends (...args: never[]) => unknown>(
           } catch (err) {
             throw new PureParseError(
               `Argument validation failed: ${(err as Error).message}`,
-              "VALIDATION_ERROR"
+              "VALIDATION_ERROR",
             );
           }
         })()
@@ -104,10 +130,7 @@ export function parsePureFn<T extends (...args: never[]) => unknown>(
     const result = invokeClosure(closure, finalArgs, { budget, allowRandom });
 
     if (isPureClosure(result)) {
-      throw new PureParseError(
-        "Pure functions cannot return closures",
-        "DISALLOWED_SYNTAX"
-      );
+      throw new PureParseError("Pure functions cannot return closures", "DISALLOWED_SYNTAX");
     }
 
     const isolatedResult = clonePureData(result, limits);
@@ -120,7 +143,7 @@ export function parsePureFn<T extends (...args: never[]) => unknown>(
     } catch (err) {
       throw new PureParseError(
         `Result validation failed: ${(err as Error).message}`,
-        "VALIDATION_ERROR"
+        "VALIDATION_ERROR",
       );
     }
   };
