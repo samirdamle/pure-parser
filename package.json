@@ -70,7 +70,7 @@
     "@biomejs/biome": "^2.6.12",
     "@types/node": "^26.6.12",
     "@types/sanitize-html": "^2.13.0",
-    "@vitest/coverage-v8": "^2.1.8",
+    "@vitest/coverage-v8": "^5.1.2",
     "fast-check": "^5.0.1",
     "tsup": "^9.0.0",
     "typescript": "^5.7.2",
