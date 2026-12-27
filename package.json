@@ -58,6 +58,7 @@
   ],
   "scripts": {
     "build": "tsup",
+    "bench": "node benchmarks/fn-bench.mjs",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "lint": "biome check",

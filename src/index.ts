@@ -27,6 +27,7 @@ import {
 } from "./fn/index";
 import {
   type ClassAllowlist,
+  createDomPurifyConfig,
   INHERENTLY_UNSAFE_TAGS,
   inspectPureHtml,
   PRESENTATION_TAGS,
@@ -96,6 +97,7 @@ export type {
 };
 export {
   compilePureFn,
+  createDomPurifyConfig,
   createPureFnCache,
   DEFAULT_PURE_CSS_LIMITS,
   DEFAULT_PURE_FN_LIMITS,
