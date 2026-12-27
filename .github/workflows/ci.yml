@@ -26,4 +26,4 @@ jobs:
       - run: npm run build:site
       - run: npm run verify:bundles
       - run: npm run test:coverage
-      - run: node -e "import('node:child_process').then(({ execSync }) => { const out = execSync('npm pack --dry-run --json', { encoding: 'utf8' }); const data = JSON.parse(out); const pkg = Array.isArray(data) ? data[0] : (data.files ? data : Object.values(data)[0]); const files = pkg.files.map((f) => f.path); const bad = files.filter((p) => !/^(package\.json|README\.md|LICENSE|SECURITY\.md|dist\/)/.test(p)); if (bad.length) throw new Error('Unexpected files in npm tarball: ' + bad.join(', ')); console.log('Pack check OK:', files.length, 'files'); })"
+      - run: npm run verify:pack
