@@ -188,15 +188,12 @@ All validation, policy, syntax, and limit failures throw `PureParseError` with:
 See [ADR 0001](./docs/adr/0001-pure-ast-interpreter-and-hardened-html-sanitizer.md) and [SECURITY.md](./SECURITY.md).
 
 - `@samirdamle/pure-parser/fn` uses zero Node-only APIs and zero `eval`/`new Function`. It runs in Node, browsers, and Edge runtimes.
-- `@samirdamle/pure-parser/html` wraps `sanitize-html` and `htmlparser2` for server-side/bundled use. For ultra-small browser-only bundles, sanitize directly with `DOMPurify`:
+- `@samirdamle/pure-parser/html` wraps `sanitize-html` and `htmlparser2` for server-side/bundled use. For ultra-small browser-only bundles, sanitize directly with `DOMPurify` using `createDomPurifyConfig`:
   ```ts
   import DOMPurify from "dompurify";
-  import { PRESENTATION_TAGS } from "@samirdamle/pure-parser/html";
+  import { createDomPurifyConfig } from "@samirdamle/pure-parser/html";
 
-  const clean = DOMPurify.sanitize(dirtyHtml, {
-    ALLOWED_TAGS: [...PRESENTATION_TAGS],
-    ALLOWED_ATTR: [],
-  });
+  const clean = DOMPurify.sanitize(dirtyHtml, createDomPurifyConfig({ allowLinks: true }));
   ```
 
 ## Migrating from v0.1.0 to v0.2.0
@@ -217,6 +214,7 @@ npm run typecheck
 npm run build
 npm run verify:bundles
 npm run test:coverage
+npm run bench
 ```
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) and [CHANGELOG.md](./CHANGELOG.md).

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { inspectPureHtml, PureParseError, parsePureHtml, pureParser } from "../src";
+import {
+  createDomPurifyConfig,
+  inspectPureHtml,
+  PureParseError,
+  parsePureHtml,
+  pureParser,
+} from "../src";
 
 describe("parsePureHtml and inspectPureHtml", () => {
   it("preserves safe presentation tags and strips class by default", () => {
@@ -124,5 +130,29 @@ describe("parsePureHtml and inspectPureHtml", () => {
     expect(err.name).toBe("PureParseError");
     expect(err.code).toBe("UNSAFE_HTML");
     expect(err.loc).toEqual({ line: 1, column: 2 });
+  });
+
+  it("builds policy-aligned DOMPurify configs for browser-only usage", () => {
+    const strictCfg = createDomPurifyConfig();
+    expect(strictCfg.ALLOWED_TAGS).not.toContain("a");
+    expect(strictCfg.ALLOWED_ATTR).toEqual([]);
+    expect(strictCfg.FORBID_TAGS).toContain("script");
+    expect(strictCfg.ALLOW_UNKNOWN_PROTOCOLS).toBe(false);
+    expect(strictCfg.ALLOW_DATA_ATTR).toBe(false);
+    expect(strictCfg.ALLOWED_URI_REGEXP.test("https://example.com")).toBe(true);
+    expect(strictCfg.ALLOWED_URI_REGEXP.test("javascript:alert(1)")).toBe(false);
+    expect(strictCfg.ALLOWED_URI_REGEXP.test("//evil.com")).toBe(false);
+
+    const linkCfg = createDomPurifyConfig({ allowLinks: true, allowClasses: ["prose"] });
+    expect(linkCfg.ALLOWED_TAGS).toContain("a");
+    expect(linkCfg.ALLOWED_ATTR).toEqual(["class", "href", "title", "rel"]);
+
+    const emptySchemesCfg = createDomPurifyConfig({ allowedSchemes: [] });
+    expect(emptySchemesCfg.ALLOWED_URI_REGEXP.test("https://example.com")).toBe(false);
+    expect(emptySchemesCfg.ALLOWED_URI_REGEXP.test("/relative")).toBe(true);
+
+    expect(() => createDomPurifyConfig({ allowedTags: ["script"] })).toThrow(
+      expect.objectContaining({ code: "UNSAFE_CONFIG" }),
+    );
   });
 });
