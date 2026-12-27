@@ -3,6 +3,20 @@
 All notable changes to `@samirdamle/pure-parser` are documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [0.4.2] - 2026-12-26
+
+### Added
+- Playground `Copy` buttons on output panels (JS JSON, Sanitized HTML, Sanitized CSS, Combined UI data/CSS) and `Cmd/Ctrl + Enter` run shortcut.
+- `scripts/verify-pack.mjs` (`npm run verify:pack`) in CI confirming only package files ship in the npm tarball (handles both npm v10/11 array and v12 object JSON formats).
+- `site/src/**/*.ts` added to `biome.json`.
+- `examples/pure-parser-llm-guardrail.ts` showing `compilePureFn`, `createPureFnCache`, runtime input/output validation, and `inspectPureUi`.
+
+### Changed
+- Moved the playground `Run & Inspect` button below the input code block.
+
+### Fixed
+- Widened `ClassAllowlist`, `CssClassAllowlist`, and `SharedClassAllowlist` to accept `readonly string[]` so `as const` policy objects typecheck cleanly.
+
 ## [0.4.1] - 2026-12-26
 
 ### Added
