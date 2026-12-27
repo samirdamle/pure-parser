@@ -1,4 +1,4 @@
-import { pureParser } from "pure-parser";
+import { pureParser } from "@samirdamle/pure-parser";
 
 const calculateDiscount = pureParser.fn<(price: number, isVip: boolean) => number>(
   `(price, isVip) => {
@@ -9,7 +9,20 @@ const calculateDiscount = pureParser.fn<(price: number, isVip: boolean) => numbe
 
 calculateDiscount(100, true); // 80
 
-// ❌ Throws PureParseError on any impure or unsafe syntax:
-pureParser.fn(`(x) => { while (true) {} return x; }`); // Disallowed syntax: WhileStatement
-pureParser.fn(`(x) => fetch("/api/steal")`);           // Disallowed CallExpression
-pureParser.fn(`(x) => x.constructor.constructor("return process")()`); // Blocked property
+// Pure array, string, optional chaining, and nullish coalescing support:
+const summarizeOrder = pureParser.fn<
+  (order: { items?: Array<{ price: number; active: boolean }> }) => number
+>(
+  `(order) =>
+    (order?.items ?? [])
+      .filter((item) => item.active)
+      .reduce((sum, item) => sum + item.price, 0)`
+);
+
+summarizeOrder({ items: [{ price: 20, active: true }, { price: 5, active: false }] }); // 20
+
+// Throws PureParseError on impure, unsafe, or non-deterministic syntax:
+pureParser.fn(`(x) => { while (true) {} return x; }`);
+pureParser.fn(`(x) => fetch("/api/steal")`);
+pureParser.fn(`() => process.env.SECRET`);
+pureParser.fn(`() => Math.random()`);
