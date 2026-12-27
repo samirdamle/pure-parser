@@ -2,14 +2,14 @@ import { inspectPureHtml, pureParser } from "@samirdamle/pure-parser";
 
 // Strips unsafe tags, event handlers, and CSS classes by default:
 const safeHtml = pureParser.html(
-  `<div class="fixed inset-0"><p onclick="alert(1)">Hello <b>world</b></p><script>evil()</script></div>`
+  `<div class="fixed inset-0"><p onclick="alert(1)">Hello <b>world</b></p><script>evil()</script></div>`,
 );
 // => '<div><p>Hello <b>world</b></p></div>'
 
 // Opt in to specific CSS classes and hardened links:
 const articleHtml = pureParser.html(
   `<p class="prose lead"><a href="https://example.com" target="_blank">Read more</a></p>`,
-  { allowLinks: true, allowClasses: ["prose"] }
+  { allowLinks: true, allowClasses: ["prose"] },
 );
 // => '<p class="prose"><a href="https://example.com" rel="noopener noreferrer nofollow">Read more</a></p>'
 

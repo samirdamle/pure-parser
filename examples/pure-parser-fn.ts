@@ -4,7 +4,7 @@ const calculateDiscount = pureParser.fn<(price: number, isVip: boolean) => numbe
   `(price, isVip) => {
     const rate = isVip ? 0.2 : 0.05;
     return Math.round(price * (1 - rate));
-  }`
+  }`,
 );
 
 calculateDiscount(100, true); // 80
@@ -16,10 +16,15 @@ const summarizeOrder = pureParser.fn<
   `(order) =>
     (order?.items ?? [])
       .filter((item) => item.active)
-      .reduce((sum, item) => sum + item.price, 0)`
+      .reduce((sum, item) => sum + item.price, 0)`,
 );
 
-summarizeOrder({ items: [{ price: 20, active: true }, { price: 5, active: false }] }); // 20
+summarizeOrder({
+  items: [
+    { price: 20, active: true },
+    { price: 5, active: false },
+  ],
+}); // 20
 
 // Throws PureParseError on impure, unsafe, or non-deterministic syntax:
 pureParser.fn(`(x) => { while (true) {} return x; }`);
