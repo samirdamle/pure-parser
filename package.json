@@ -1,0 +1,72 @@
+{
+  "name": "pure-parser",
+  "version": "0.1.0",
+  "description": "Safely convert untrusted strings into pure JS functions and presentation-only HTML.",
+  "keywords": [
+    "pure-function",
+    "sandbox",
+    "ast",
+    "sanitize-html",
+    "xss",
+    "safe-eval",
+    "llm-security",
+    "parser"
+  ],
+  "homepage": "https://github.com/samirdamle/pure-parser",
+  "bugs": {
+    "url": "https://github.com/samirdamle/pure-parser"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/samirdamle/pure-parser"
+  },
+  "license": "MIT",
+  "author": "Samir Damle <[EMAIL_ADDRESS]>",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./fn": {
+      "types": "./dist/fn.d.ts",
+      "import": "./dist/fn.js",
+      "require": "./dist/fn.cjs"
+    },
+    "./html": {
+      "types": "./dist/html.d.ts",
+      "import": "./dist/html.js",
+      "require": "./dist/html.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts src/fn.ts src/html.ts --format esm,cjs --dts --clean",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "acorn": "^8.14.0",
+    "acorn-walk": "^8.3.4",
+    "sanitize-html": "^2.14.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/sanitize-html": "^2.13.0",
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
