@@ -565,7 +565,7 @@ function render(): void {
         <a class="brand" href="#">
           <span class="brand-mark">{ }</span>
           <span>@samirdamle/pure-parser</span>
-          <span class="version-pill mono">v0.4.1</span>
+          <span class="version-pill mono">v0.4.2</span>
         </a>
         <div class="nav-actions">
           <a class="nav-link" href="https://github.com/samirdamle/pure-parser" target="_blank" rel="noreferrer">GitHub</a>
