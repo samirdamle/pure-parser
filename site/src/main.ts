@@ -128,12 +128,7 @@ function hydrateStateFromHash(): void {
   }
 }
 
-function renderCodeEditor(
-  id: string,
-  value: string,
-  lang: HighlightLang,
-  compact = false,
-): string {
+function renderCodeEditor(id: string, value: string, lang: HighlightLang, compact = false): string {
   const trailing = value.endsWith("\n") ? `${value} ` : value;
   return `
     <div class="code-editor-wrap ${compact ? "compact" : ""}">
@@ -141,6 +136,10 @@ function renderCodeEditor(
       <textarea id="${id}" class="code-input" data-hl-lang="${lang}" data-hl-target="${id}-hl" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off">${escapeHtml(value)}</textarea>
     </div>
   `;
+}
+
+function renderCopyBtn(targetId: string): string {
+  return `<button class="copy-btn" data-copy-target="${targetId}">Copy</button>`;
 }
 
 function escapeHtml(text: string): string {
@@ -227,9 +226,9 @@ function renderFnOutput(): string {
     return `
       <div class="pane-header">
         <span class="pane-title">Execution Output</span>
-        <span class="badge ok">PURE &amp; ISOLATED</span>
+        <div style="display:flex;gap:8px;align-items:center">${renderCopyBtn("out-fn-json")}<span class="badge ok">PURE &amp; ISOLATED</span></div>
       </div>
-      <pre class="output-box mono">${highlightCode(JSON.stringify(result, null, 2) ?? String(result), "json")}</pre>
+      <pre class="output-box mono" id="out-fn-json">${highlightCode(JSON.stringify(result, null, 2) ?? String(result), "json")}</pre>
       <div class="metrics-grid">
         <div class="metric"><div class="metric-k">Compile / Cache</div><div class="metric-v mono">${parseMs.toFixed(2)} ms</div></div>
         <div class="metric"><div class="metric-k">Execute</div><div class="metric-v mono">${execMs.toFixed(2)} ms</div></div>
@@ -276,17 +275,24 @@ function renderHtmlOutput(): string {
       : `<span class="badge ok">CLEAN</span>`;
 
     const removedChips = [
-      ...report.removedTags.map((t) => `<span class="chip danger mono">&lt;${escapeHtml(t)}&gt;</span>`),
-      ...report.removedAttributes.map((a) => `<span class="chip danger mono">${escapeHtml(a.tag)}[${escapeHtml(a.attribute)}]</span>`),
-      ...report.removedSchemes.map((s) => `<span class="chip danger mono">${escapeHtml(s)}:</span>`),
+      ...report.removedTags.map(
+        (t) => `<span class="chip danger mono">&lt;${escapeHtml(t)}&gt;</span>`,
+      ),
+      ...report.removedAttributes.map(
+        (a) =>
+          `<span class="chip danger mono">${escapeHtml(a.tag)}[${escapeHtml(a.attribute)}]</span>`,
+      ),
+      ...report.removedSchemes.map(
+        (s) => `<span class="chip danger mono">${escapeHtml(s)}:</span>`,
+      ),
     ];
 
     return `
       <div class="pane-header">
         <span class="pane-title">Sanitized HTML</span>
-        ${badge}
+        <div style="display:flex;gap:8px;align-items:center">${renderCopyBtn("out-html-clean")}${badge}</div>
       </div>
-      <pre class="output-box mono">${highlightCode(clean, "html")}</pre>
+      <pre class="output-box mono" id="out-html-clean">${highlightCode(clean, "html")}</pre>
       <div class="pane-title">Sandboxed Preview <span style="opacity:.65">(iframe sandbox="")</span></div>
       <iframe class="preview-frame" sandbox="" srcdoc="${escapeHtml(buildIframeDoc(clean))}"></iframe>
       <div class="pane-title">Removed Items (${removedChips.length})</div>
@@ -328,9 +334,15 @@ function renderCssOutput(): string {
 
     const removedChips = [
       ...report.removedAtRules.map((a) => `<span class="chip danger mono">${escapeHtml(a)}</span>`),
-      ...report.removedSelectors.map((s) => `<span class="chip danger mono">${escapeHtml(s)}</span>`),
-      ...report.removedProperties.map((p) => `<span class="chip danger mono">${escapeHtml(p.property)}</span>`),
-      ...report.removedValues.map((v) => `<span class="chip danger mono">${escapeHtml(v.reason)}</span>`),
+      ...report.removedSelectors.map(
+        (s) => `<span class="chip danger mono">${escapeHtml(s)}</span>`,
+      ),
+      ...report.removedProperties.map(
+        (p) => `<span class="chip danger mono">${escapeHtml(p.property)}</span>`,
+      ),
+      ...report.removedValues.map(
+        (v) => `<span class="chip danger mono">${escapeHtml(v.reason)}</span>`,
+      ),
     ];
 
     const scopeClass = state.css.scope.trim().startsWith(".")
@@ -341,9 +353,9 @@ function renderCssOutput(): string {
     return `
       <div class="pane-header">
         <span class="pane-title">Sanitized CSS</span>
-        ${badge}
+        <div style="display:flex;gap:8px;align-items:center">${renderCopyBtn("out-css-clean")}${badge}</div>
       </div>
-      <pre class="output-box mono">${clean ? highlightCode(clean, "css") : escapeHtml("(empty — all rules stripped)")}</pre>
+      <pre class="output-box mono" id="out-css-clean">${clean ? highlightCode(clean, "css") : escapeHtml("(empty — all rules stripped)")}</pre>
       <div class="pane-title">Sandboxed Preview</div>
       <iframe class="preview-frame" sandbox="" srcdoc="${escapeHtml(buildIframeDoc(previewHtml, clean))}"></iframe>
       <div class="pane-title">Removed Items (${removedChips.length})</div>
@@ -386,9 +398,7 @@ function renderUiOutput(): string {
       }
     }
 
-    const scopeClass = state.ui.scope.trim().startsWith(".")
-      ? state.ui.scope.trim().slice(1)
-      : "";
+    const scopeClass = state.ui.scope.trim().startsWith(".") ? state.ui.scope.trim().slice(1) : "";
     const wrapped = `<div class="${escapeHtml(scopeClass)}">${renderedHtml}</div>`;
 
     return `
@@ -397,10 +407,16 @@ function renderUiOutput(): string {
         <span class="badge ok">JS + HTML + CSS SAFE</span>
       </div>
       <iframe class="preview-frame" style="height:200px" sandbox="" srcdoc="${escapeHtml(buildIframeDoc(wrapped, ui.css ?? ""))}"></iframe>
-      <div class="pane-title">Computed Data (from Pure AST)</div>
-      <pre class="output-box mono" style="max-height:110px">${highlightCode(JSON.stringify(model, null, 2), "json")}</pre>
-      <div class="pane-title">Sanitized CSS</div>
-      <pre class="output-box mono" style="max-height:130px">${highlightCode(ui.css ?? "", "css")}</pre>
+      <div class="pane-header">
+        <span class="pane-title">Computed Data (from Pure AST)</span>
+        ${renderCopyBtn("out-ui-data")}
+      </div>
+      <pre class="output-box mono" id="out-ui-data" style="max-height:110px">${highlightCode(JSON.stringify(model, null, 2), "json")}</pre>
+      <div class="pane-header">
+        <span class="pane-title">Sanitized CSS</span>
+        ${renderCopyBtn("out-ui-css")}
+      </div>
+      <pre class="output-box mono" id="out-ui-css" style="max-height:130px">${highlightCode(ui.css ?? "", "css")}</pre>
     `;
   } catch (err) {
     const info = formatError(err);
@@ -427,6 +443,20 @@ function updateOutput(): void {
     outputEl.innerHTML = renderCssOutput();
   } else {
     outputEl.innerHTML = renderUiOutput();
+  }
+  for (const btn of outputEl.querySelectorAll<HTMLButtonElement>("[data-copy-target]")) {
+    btn.addEventListener("click", () => {
+      const targetId = btn.dataset.copyTarget;
+      const target = targetId ? document.getElementById(targetId) : null;
+      if (!target) {
+        return;
+      }
+      navigator.clipboard?.writeText(target.textContent ?? "");
+      btn.textContent = "Copied";
+      setTimeout(() => {
+        btn.textContent = "Copy";
+      }, 1500);
+    });
   }
 }
 
@@ -565,12 +595,16 @@ function render(): void {
           </div>
           <div style="display:flex;gap:8px;align-items:center">
             <button class="copy-btn" id="share-link" style="padding:7px 12px;font-size:13px">Share Link</button>
-            <button class="run-btn" id="run-now">Run &amp; Inspect</button>
           </div>
         </div>
         <div class="presets-row">${renderPresets()}</div>
         <div class="panes">
-          <div class="pane">${renderInputPane()}</div>
+          <div class="pane">
+            ${renderInputPane()}
+            <div style="display:flex;justify-content:flex-end;margin-top:4px">
+              <button class="run-btn" id="run-now">Run &amp; Inspect</button>
+            </div>
+          </div>
           <div class="pane" id="output-pane"></div>
         </div>
       </section>
@@ -804,5 +838,11 @@ hydrateStateFromHash();
 window.addEventListener("hashchange", () => {
   hydrateStateFromHash();
   render();
+});
+window.addEventListener("keydown", (ev) => {
+  if ((ev.metaKey || ev.ctrlKey) && ev.key === "Enter") {
+    ev.preventDefault();
+    updateOutput();
+  }
 });
 render();
