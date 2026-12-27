@@ -1,6 +1,7 @@
 import { type Node, type Program, parse } from "acorn";
 import { PureParseError } from "../errors";
 import { isPureClosure, type Scope } from "./builtins";
+import { buildCacheKey, createPureFnCache, type LruAstCache } from "./cache";
 import { createClosure, invokeClosure } from "./eval";
 import { clonePureData, ExecutionBudget, type PureFnLimits, resolveLimits } from "./limits";
 import { createFnStats, validateArrowFunction } from "./validate";
@@ -10,6 +11,8 @@ export interface PureFnOptions<Args extends unknown[] = unknown[], Result = unkn
   limits?: Partial<PureFnLimits>;
   /** Allow non-deterministic Math.random() calls (default: false) */
   allowRandom?: boolean;
+  /** Optional bounded LRU cache for parsed & validated ASTs */
+  cache?: LruAstCache;
   /** Optional runtime validator for cloned arguments */
   validateArgs?: (args: unknown[]) => Args;
   /** Optional runtime validator for the computed result */
@@ -25,12 +28,20 @@ export interface PureFnReport {
   nodeCount: number;
 }
 
+export interface CompiledPureFn<T extends (...args: never[]) => unknown> {
+  readonly fn: T;
+  readonly report: PureFnReport;
+}
+
+export type { LruAstCache, PureFnCacheOptions } from "./cache";
 export type { PureFnLimits } from "./limits";
-export { DEFAULT_PURE_FN_LIMITS } from "./limits";
+export { createPureFnCache, DEFAULT_PURE_FN_LIMITS };
+
+import { DEFAULT_PURE_FN_LIMITS } from "./limits";
 
 function parseAndValidate(
   code: string,
-  options: { limits?: Partial<PureFnLimits>; allowRandom?: boolean },
+  options: { limits?: Partial<PureFnLimits>; allowRandom?: boolean; cache?: LruAstCache },
   collectStats: boolean,
 ) {
   if (typeof code !== "string") {
@@ -50,6 +61,16 @@ function parseAndValidate(
   const trimmed = code.trim();
   if (!trimmed) {
     throw new PureParseError("Input code cannot be empty", "SYNTAX_ERROR");
+  }
+
+  const cacheKey = options.cache
+    ? buildCacheKey(trimmed, limits, allowRandom, collectStats)
+    : undefined;
+  if (cacheKey && options.cache) {
+    const cached = options.cache.get(cacheKey);
+    if (cached) {
+      return { arrowNode: cached.arrowNode, limits, allowRandom, stats: cached.stats };
+    }
   }
 
   let program: Program;
@@ -84,30 +105,30 @@ function parseAndValidate(
   const stats = collectStats ? createFnStats() : undefined;
   validateArrowFunction(arrowNode, rootScopes, { limits, allowRandom, stats }, 0);
 
+  if (cacheKey && options.cache) {
+    options.cache.set(cacheKey, { arrowNode, stats });
+  }
+
   return { arrowNode, limits, allowRandom, stats };
 }
 
-export function inspectPureFn(
-  code: string,
-  options: Pick<PureFnOptions, "limits" | "allowRandom"> = {},
-): PureFnReport {
-  const { stats } = parseAndValidate(code, options, true);
+function toFnReport(stats: ReturnType<typeof createFnStats>): PureFnReport {
   return {
-    params: stats!.params,
-    usedNamespaces: Array.from(stats!.usedNamespaces).sort(),
-    usedMethods: Array.from(stats!.usedMethods).sort(),
-    usesRandom: stats!.usesRandom,
-    astDepth: stats!.maxDepth,
-    nodeCount: stats!.nodeCount,
+    params: [...stats.params],
+    usedNamespaces: Array.from(stats.usedNamespaces).sort(),
+    usedMethods: Array.from(stats.usedMethods).sort(),
+    usesRandom: stats.usesRandom,
+    astDepth: stats.maxDepth,
+    nodeCount: stats.nodeCount,
   };
 }
 
-export function parsePureFn<T extends (...args: never[]) => unknown>(
-  code: string,
-  options: PureFnOptions<Parameters<T>, ReturnType<T>> = {},
+function buildExecutable<T extends (...args: never[]) => unknown>(
+  arrowNode: Node & Record<string, unknown>,
+  limits: PureFnLimits,
+  allowRandom: boolean,
+  options: PureFnOptions<Parameters<T>, ReturnType<T>>,
 ): T {
-  const { arrowNode, limits, allowRandom } = parseAndValidate(code, options, false);
-
   const rootEnv: Scope = { parent: null, bindings: new Map() };
   const closure = createClosure(arrowNode, rootEnv);
 
@@ -149,4 +170,31 @@ export function parsePureFn<T extends (...args: never[]) => unknown>(
   };
 
   return compiled as unknown as T;
+}
+
+export function inspectPureFn(
+  code: string,
+  options: Pick<PureFnOptions, "limits" | "allowRandom" | "cache"> = {},
+): PureFnReport {
+  const { stats } = parseAndValidate(code, options, true);
+  return toFnReport(stats!);
+}
+
+export function compilePureFn<T extends (...args: never[]) => unknown>(
+  code: string,
+  options: PureFnOptions<Parameters<T>, ReturnType<T>> = {},
+): CompiledPureFn<T> {
+  const { arrowNode, limits, allowRandom, stats } = parseAndValidate(code, options, true);
+  return {
+    fn: buildExecutable<T>(arrowNode, limits, allowRandom, options),
+    report: toFnReport(stats!),
+  };
+}
+
+export function parsePureFn<T extends (...args: never[]) => unknown>(
+  code: string,
+  options: PureFnOptions<Parameters<T>, ReturnType<T>> = {},
+): T {
+  const { arrowNode, limits, allowRandom } = parseAndValidate(code, options, false);
+  return buildExecutable<T>(arrowNode, limits, allowRandom, options);
 }
