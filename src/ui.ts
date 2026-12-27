@@ -8,7 +8,8 @@ export interface PureUiInput {
   fn?: string;
 }
 
-export type SharedClassAllowlist = boolean | string[] | RegExp | ((className: string) => boolean);
+export type SharedClassAllowlist =
+  boolean | readonly string[] | RegExp | ((className: string) => boolean);
 
 export interface PureUiOptions<Args extends unknown[] = unknown[], Result = unknown> {
   /** Shared class allowlist applied to both HTML and CSS */
