@@ -535,7 +535,7 @@ function render(): void {
         <a class="brand" href="#">
           <span class="brand-mark">{ }</span>
           <span>@samirdamle/pure-parser</span>
-          <span class="version-pill mono">v0.4.0</span>
+          <span class="version-pill mono">v0.4.1</span>
         </a>
         <div class="nav-actions">
           <a class="nav-link" href="https://github.com/samirdamle/pure-parser" target="_blank" rel="noreferrer">GitHub</a>
@@ -547,7 +547,6 @@ function render(): void {
 
     <main class="container">
       <section class="hero">
-        <span class="hero-eyebrow"><span class="hero-dot"></span> Runs 100% in your browser · Zero eval · Zero unsafe-eval</span>
         <h1>Safely parse untrusted JS, HTML, and CSS before they touch your app.</h1>
         <p>Built for LLM outputs, user formulas, dynamic cards, and rich templates. Test real exploits right in the live sandbox below.</p>
         <div class="install-bar mono">

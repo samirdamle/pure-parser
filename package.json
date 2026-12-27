@@ -1,6 +1,6 @@
 {
   "name": "@samirdamle/pure-parser",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Safely convert untrusted strings into pure JS functions and presentation-only HTML.",
   "keywords": [
     "pure-function",

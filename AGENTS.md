@@ -6,6 +6,7 @@
 - Merge PRs automatically once every required CI check passes (`test (22)` and `test (24)`).
 - After each action, recommend the next best improvements as an expert architect with short justifications.
 - Present next-step choices with clickable options via `ask_question`, including a `Go` option for the recommended action.
+- Do not use eyebrow labels in UI or demo pages.
 
 ## Architecture and Security
 
