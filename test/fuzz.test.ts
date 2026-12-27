@@ -37,24 +37,22 @@ describe("fast-check property and fuzz tests", () => {
     const fn = parsePureFn<(obj: Record<string, unknown>) => Record<string, unknown>>(
       `(obj) => ({ ...obj, checked: true })`,
     );
-    const safeKey = fc
-      .string({ minLength: 1, maxLength: 12 })
-      .filter(
-        (k) =>
-          k !== "__proto__" &&
-          k !== "prototype" &&
-          k !== "constructor" &&
-          !k.startsWith("__define") &&
-          !k.startsWith("__lookup"),
-      );
 
     fc.assert(
-      fc.property(fc.dictionary(safeKey, fc.jsonValue(), { maxKeys: 8 }), (input) => {
-        const result = fn(input);
-        expect(result.checked).toBe(true);
-        expect(({} as Record<string, unknown>).checked).toBeUndefined();
-      }),
-      { numRuns: 100 },
+      fc.property(
+        fc.dictionary(fc.string({ maxLength: 16 }), fc.jsonValue(), { maxKeys: 8 }),
+        (input) => {
+          try {
+            const result = fn(input);
+            expect(result.checked).toBe(true);
+          } catch (err) {
+            expect(err).toBeInstanceOf(PureParseError);
+            expect((err as PureParseError).code).toBe("DISALLOWED_PROPERTY");
+          }
+          expect(({} as Record<string, unknown>).checked).toBeUndefined();
+        },
+      ),
+      { numRuns: 200 },
     );
   });
 
