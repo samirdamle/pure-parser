@@ -8,6 +8,7 @@ import {
   parsePureHtml,
   parsePureUi,
 } from "@samirdamle/pure-parser";
+import { type HighlightLang, highlightCode } from "./highlight";
 import { CSS_PRESETS, FN_PRESETS, HTML_PRESETS, UI_DEFAULT } from "./presets";
 import "./styles.css";
 
@@ -127,6 +128,21 @@ function hydrateStateFromHash(): void {
   }
 }
 
+function renderCodeEditor(
+  id: string,
+  value: string,
+  lang: HighlightLang,
+  compact = false,
+): string {
+  const trailing = value.endsWith("\n") ? `${value} ` : value;
+  return `
+    <div class="code-editor-wrap ${compact ? "compact" : ""}">
+      <pre class="code-highlight" id="${id}-hl" aria-hidden="true">${highlightCode(trailing, lang)}</pre>
+      <textarea id="${id}" class="code-input" data-hl-lang="${lang}" data-hl-target="${id}-hl" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off">${escapeHtml(value)}</textarea>
+    </div>
+  `;
+}
+
 function escapeHtml(text: string): string {
   return text
     .replaceAll("&", "&amp;")
@@ -213,7 +229,7 @@ function renderFnOutput(): string {
         <span class="pane-title">Execution Output</span>
         <span class="badge ok">PURE &amp; ISOLATED</span>
       </div>
-      <pre class="output-box mono">${escapeHtml(JSON.stringify(result, null, 2) ?? String(result))}</pre>
+      <pre class="output-box mono">${highlightCode(JSON.stringify(result, null, 2) ?? String(result), "json")}</pre>
       <div class="metrics-grid">
         <div class="metric"><div class="metric-k">Compile / Cache</div><div class="metric-v mono">${parseMs.toFixed(2)} ms</div></div>
         <div class="metric"><div class="metric-k">Execute</div><div class="metric-v mono">${execMs.toFixed(2)} ms</div></div>
@@ -270,7 +286,7 @@ function renderHtmlOutput(): string {
         <span class="pane-title">Sanitized HTML</span>
         ${badge}
       </div>
-      <pre class="output-box mono">${escapeHtml(clean)}</pre>
+      <pre class="output-box mono">${highlightCode(clean, "html")}</pre>
       <div class="pane-title">Sandboxed Preview <span style="opacity:.65">(iframe sandbox="")</span></div>
       <iframe class="preview-frame" sandbox="" srcdoc="${escapeHtml(buildIframeDoc(clean))}"></iframe>
       <div class="pane-title">Removed Items (${removedChips.length})</div>
@@ -327,7 +343,7 @@ function renderCssOutput(): string {
         <span class="pane-title">Sanitized CSS</span>
         ${badge}
       </div>
-      <pre class="output-box mono">${escapeHtml(clean || "(empty — all rules stripped)")}</pre>
+      <pre class="output-box mono">${clean ? highlightCode(clean, "css") : escapeHtml("(empty — all rules stripped)")}</pre>
       <div class="pane-title">Sandboxed Preview</div>
       <iframe class="preview-frame" sandbox="" srcdoc="${escapeHtml(buildIframeDoc(previewHtml, clean))}"></iframe>
       <div class="pane-title">Removed Items (${removedChips.length})</div>
@@ -382,9 +398,9 @@ function renderUiOutput(): string {
       </div>
       <iframe class="preview-frame" style="height:200px" sandbox="" srcdoc="${escapeHtml(buildIframeDoc(wrapped, ui.css ?? ""))}"></iframe>
       <div class="pane-title">Computed Data (from Pure AST)</div>
-      <pre class="output-box mono" style="max-height:110px">${escapeHtml(JSON.stringify(model, null, 2))}</pre>
+      <pre class="output-box mono" style="max-height:110px">${highlightCode(JSON.stringify(model, null, 2), "json")}</pre>
       <div class="pane-title">Sanitized CSS</div>
-      <pre class="output-box mono" style="max-height:130px">${escapeHtml(ui.css ?? "")}</pre>
+      <pre class="output-box mono" style="max-height:130px">${highlightCode(ui.css ?? "", "css")}</pre>
     `;
   } catch (err) {
     const info = formatError(err);
@@ -452,11 +468,11 @@ function renderInputPane(): string {
         <span class="pane-title">Untrusted JS Arrow Function</span>
         <span class="chip mono">no eval / no Function</span>
       </div>
-      <textarea id="fn-code" class="editor" spellcheck="false">${escapeHtml(state.fn.code)}</textarea>
+      ${renderCodeEditor("fn-code", state.fn.code, "js")}
       <div class="pane-header">
         <span class="pane-title">Arguments (JSON Array)</span>
       </div>
-      <textarea id="fn-args" class="editor compact" spellcheck="false">${escapeHtml(state.fn.args)}</textarea>
+      ${renderCodeEditor("fn-args", state.fn.args, "json", true)}
       <div class="options-bar">
         <label><input type="checkbox" id="fn-random" ${state.fn.allowRandom ? "checked" : ""}/> allowRandom (Math.random)</label>
       </div>
@@ -468,7 +484,7 @@ function renderInputPane(): string {
         <span class="pane-title">Untrusted HTML Input</span>
         <span class="chip mono">htmlparser2 + sanitize-html</span>
       </div>
-      <textarea id="html-input" class="editor" spellcheck="false">${escapeHtml(state.html.input)}</textarea>
+      ${renderCodeEditor("html-input", state.html.input, "html")}
       <div class="options-bar">
         <label><input type="checkbox" id="html-links" ${state.html.allowLinks ? "checked" : ""}/> allowLinks</label>
         <label><input type="checkbox" id="html-proto" ${state.html.allowProtocolRelative ? "checked" : ""}/> allowProtocolRelative</label>
@@ -483,7 +499,7 @@ function renderInputPane(): string {
         <span class="pane-title">Untrusted CSS Input</span>
         <span class="chip mono">PostCSS allowlist</span>
       </div>
-      <textarea id="css-input" class="editor" spellcheck="false">${escapeHtml(state.css.input)}</textarea>
+      ${renderCodeEditor("css-input", state.css.input, "css")}
       <div class="options-bar">
         <label>scope <input type="text" id="css-scope" class="text-input mono" value="${escapeHtml(state.css.scope)}" placeholder=".pp-card"/></label>
         <label><input type="checkbox" id="css-media" ${state.css.allowMedia ? "checked" : ""}/> @media</label>
@@ -496,11 +512,11 @@ function renderInputPane(): string {
   }
   return `
     <div class="pane-title">HTML</div>
-    <textarea id="ui-html" class="editor compact" spellcheck="false">${escapeHtml(state.ui.html)}</textarea>
+    ${renderCodeEditor("ui-html", state.ui.html, "html", true)}
     <div class="pane-title">CSS</div>
-    <textarea id="ui-css" class="editor compact" spellcheck="false">${escapeHtml(state.ui.css)}</textarea>
+    ${renderCodeEditor("ui-css", state.ui.css, "css", true)}
     <div class="pane-title">Pure JS Transform</div>
-    <textarea id="ui-fn" class="editor compact" spellcheck="false">${escapeHtml(state.ui.fn)}</textarea>
+    ${renderCodeEditor("ui-fn", state.ui.fn, "js", true)}
     <div class="options-bar">
       <label class="grow">allowClasses <input type="text" id="ui-classes" class="text-input fluid mono" value="${escapeHtml(state.ui.allowClasses)}"/></label>
       <label>scope <input type="text" id="ui-scope" class="text-input mono" value="${escapeHtml(state.ui.scope)}"/></label>
@@ -683,8 +699,30 @@ function bindEvents(): void {
   }
 
   const bindText = (id: string, onChange: (val: string) => void) => {
-    document.getElementById(id)?.addEventListener("input", (ev) => {
-      onChange((ev.currentTarget as HTMLTextAreaElement | HTMLInputElement).value);
+    const el = document.getElementById(id) as HTMLTextAreaElement | HTMLInputElement | null;
+    if (!el) {
+      return;
+    }
+    const hlTargetId = el.dataset.hlTarget;
+    const hlLang = el.dataset.hlLang as HighlightLang | undefined;
+    const hlEl = hlTargetId ? document.getElementById(hlTargetId) : null;
+
+    if (hlEl && el instanceof HTMLTextAreaElement) {
+      el.addEventListener("scroll", () => {
+        hlEl.scrollTop = el.scrollTop;
+        hlEl.scrollLeft = el.scrollLeft;
+      });
+    }
+
+    el.addEventListener("input", () => {
+      const value = el.value;
+      if (hlEl && hlLang) {
+        const trailing = value.endsWith("\n") ? `${value} ` : value;
+        hlEl.innerHTML = highlightCode(trailing, hlLang);
+        hlEl.scrollTop = el.scrollTop;
+        hlEl.scrollLeft = el.scrollLeft;
+      }
+      onChange(value);
       updateOutput();
     });
   };
