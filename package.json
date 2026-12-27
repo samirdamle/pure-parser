@@ -43,6 +43,11 @@
       "types": "./dist/html.d.ts",
       "import": "./dist/html.js",
       "require": "./dist/html.cjs"
+    },
+    "./css": {
+      "types": "./dist/css.d.ts",
+      "import": "./dist/css.js",
+      "require": "./dist/css.cjs"
     }
   },
   "files": [
@@ -58,12 +63,13 @@
     "lint": "biome check",
     "format": "biome check --write",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.examples.json --noEmit",
-    "verify:bundles": "node -e \"import('node:fs').then(fs => { const html = fs.readFileSync('dist/html.js','utf8'); if (html.includes('acorn')) throw new Error('html bundle imports acorn'); for (const m of html.matchAll(/chunk-[A-Za-z0-9]+\\.js/g)) { const chunk = fs.readFileSync('dist/' + m[0],'utf8'); if (chunk.includes('acorn')) throw new Error('html chunk ' + m[0] + ' imports acorn'); } console.log('Bundle isolation OK'); })\"",
+    "verify:bundles": "node -e \"import('node:fs').then(fs => { const check = (entry, banned) => { const src = fs.readFileSync('dist/' + entry, 'utf8'); for (const b of banned) { if (src.includes(b)) throw new Error(entry + ' imports ' + b); } for (const m of src.matchAll(/chunk-[A-Za-z0-9]+\\.js/g)) { const chunk = fs.readFileSync('dist/' + m[0], 'utf8'); for (const b of banned) { if (chunk.includes(b)) throw new Error(entry + ' chunk ' + m[0] + ' imports ' + b); } } }; check('html.js', ['acorn', 'postcss']); check('css.js', ['acorn', 'sanitize-html']); console.log('Bundle isolation OK'); })\"",
     "prepublishOnly": "npm run lint && npm run typecheck && npm run build && npm run verify:bundles && npm run test:coverage"
   },
   "dependencies": {
     "acorn": "^8.14.0",
     "htmlparser2": "^12.0.0",
+    "postcss": "^8.5.27",
     "sanitize-html": "^2.14.0"
   },
   "devDependencies": {

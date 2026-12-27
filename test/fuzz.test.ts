@@ -1,6 +1,13 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { inspectPureHtml, PureParseError, parsePureFn, parsePureHtml } from "../src";
+import {
+  inspectPureCss,
+  inspectPureHtml,
+  PureParseError,
+  parsePureCss,
+  parsePureFn,
+  parsePureHtml,
+} from "../src";
 
 describe("fast-check property and fuzz tests", () => {
   it("parsePureFn preserves arithmetic consistency and never throws unexpected errors on random numbers", () => {
@@ -89,6 +96,36 @@ describe("fast-check property and fuzz tests", () => {
         expect(report.removedSchemes).toEqual([]);
       }),
       { numRuns: 100 },
+    );
+  });
+
+  it("parsePureCss rejects arbitrary fuzz strings safely and strips url() / @import", () => {
+    fc.assert(
+      fc.property(fc.string({ maxLength: 80 }), (raw) => {
+        try {
+          const out = parsePureCss(raw);
+          expect(out.toLowerCase()).not.toContain("@import");
+          expect(out.toLowerCase()).not.toContain("expression(");
+        } catch (err) {
+          expect(err).toBeInstanceOf(PureParseError);
+        }
+      }),
+      { numRuns: 150 },
+    );
+
+    const badUrl = fc.constantFrom(
+      "javascript:alert(1)",
+      "data:text/html,x",
+      "//evil.com/a.png",
+      "https://evil.com/a.png",
+    );
+    fc.assert(
+      fc.property(badUrl, (url) => {
+        const report = inspectPureCss(`.card { background: url("${url}"); }`);
+        expect(report.changed).toBe(true);
+        expect(report.css).toBe("");
+      }),
+      { numRuns: 50 },
     );
   });
 });

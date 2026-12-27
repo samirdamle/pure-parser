@@ -10,7 +10,8 @@
     "paths": {
       "@samirdamle/pure-parser": ["./src/index.ts"],
       "@samirdamle/pure-parser/fn": ["./src/fn/index.ts"],
-      "@samirdamle/pure-parser/html": ["./src/html.ts"]
+      "@samirdamle/pure-parser/html": ["./src/html.ts"],
+      "@samirdamle/pure-parser/css": ["./src/css/index.ts"]
     }
   },
   "include": ["examples"]

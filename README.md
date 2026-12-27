@@ -6,7 +6,7 @@
 
 > Note: The npm version badge displays after the first publish to npm.
 
-Safely parse untrusted strings (such as LLM outputs, user formulas, and dynamic templates) into **pure JavaScript functions** and **presentation-only HTML**.
+Safely parse untrusted strings (such as LLM outputs, user formulas, and dynamic templates) into **pure JavaScript functions**, **presentation-only HTML**, and **presentation-only CSS**.
 
 ## Highlights
 
@@ -16,7 +16,8 @@ Safely parse untrusted strings (such as LLM outputs, user formulas, and dynamic 
 - **Resource budgets:** Enforces limits on code length, AST depth, evaluation steps, call depth, array length, string length, and object keys.
 - **Hardened HTML sanitizer:** Blocks protocol-relative URLs, adds `rel="noopener noreferrer nofollow"` to links, strips `class` by default, and rejects unsafe tag overrides.
 - **Accurate `strict` mode:** Uses `htmlparser2` policy inspection to avoid false positives on benign formatting (`<br/>`, `&amp;`, uppercase tags, single quotes).
-- **Decoupled entry points:** `@samirdamle/pure-parser/html` does not import `acorn`.
+- **Decoupled entry points:** `@samirdamle/pure-parser/html` does not import `acorn` or `postcss`. `@samirdamle/pure-parser/css` does not import `acorn` or `sanitize-html`.
+- **Safe CSS stylesheet parser:** Strips `@import`, `@font-face`, `url()`, `!important`, attribute/ID/global selectors, CSS hex escapes, and UI-redressing properties by default, with container `scope` prefixing and `parsePureStyleSheet`.
 
 ## Requirements
 
@@ -121,10 +122,27 @@ const report = inspectPureHtml(`<p>a & b</p><script>evil()</script>`);
 | `maxLength` | `200_000` | Maximum input HTML length |
 | `strict` | `false` | Throw `PureParseError` (`code: "UNSAFE_HTML"`) on policy violations |
 
+### Presentation-Only CSS (`parsePureCss` / `inspectPureCss` / `parsePureStyleSheet`)
+
+```ts
+import { inspectPureCss, parsePureCss } from "@samirdamle/pure-parser/css";
+
+const safeCss = parsePureCss(
+  `@import url("https://evil.com/x.css"); body { color: red; } .card { padding: 16px; position: fixed; }`,
+  { scope: ".pp-root" },
+);
+// => '.pp-root .card {\n    padding: 16px\n}'
+
+const cssReport = inspectPureCss(`.card { color: red; position: fixed; }`);
+// cssReport.removedProperties => [{ selector: ".card", property: "position", reason: "disallowed property" }]
+```
+
+See [ADR 0003](./docs/adr/0003-pure-css-parser-and-sanitizer.md) for the full CSS security policy, defaults, and resource limits.
+
 ## Error Handling
 
 All validation, policy, syntax, and limit failures throw `PureParseError` with:
-- `code`: structured `PureParseErrorCode` (`INVALID_INPUT`, `INPUT_TOO_LARGE`, `SYNTAX_ERROR`, `DISALLOWED_SYNTAX`, `DISALLOWED_IDENTIFIER`, `DISALLOWED_PROPERTY`, `DISALLOWED_CALL`, `DISALLOWED_GLOBAL`, `RESOURCE_LIMIT`, `VALIDATION_ERROR`, `UNSAFE_CONFIG`, `UNSAFE_HTML`)
+- `code`: structured `PureParseErrorCode` (`INVALID_INPUT`, `INPUT_TOO_LARGE`, `SYNTAX_ERROR`, `DISALLOWED_SYNTAX`, `DISALLOWED_IDENTIFIER`, `DISALLOWED_PROPERTY`, `DISALLOWED_CALL`, `DISALLOWED_GLOBAL`, `RESOURCE_LIMIT`, `VALIDATION_ERROR`, `UNSAFE_CONFIG`, `UNSAFE_HTML`, `UNSAFE_CSS`)
 - `loc`: optional `{ line, column }` for JS syntax and validation errors
 
 ## Security Model & Runtime Notes
