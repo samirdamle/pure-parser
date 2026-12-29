@@ -64,7 +64,8 @@
     "test:coverage": "vitest run --coverage",
     "lint": "biome check",
     "format": "biome check --write",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.examples.json --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.examples.json --noEmit && npm run typecheck:site",
+    "typecheck:site": "tsc -p tsconfig.site.json --noEmit",
     "verify:bundles": "node -e \"import('node:fs').then(fs => { const check = (entry, banned) => { const src = fs.readFileSync('dist/' + entry, 'utf8'); for (const b of banned) { if (src.includes(b)) throw new Error(entry + ' imports ' + b); } for (const m of src.matchAll(/chunk-[A-Za-z0-9]+\\.js/g)) { const chunk = fs.readFileSync('dist/' + m[0], 'utf8'); for (const b of banned) { if (chunk.includes(b)) throw new Error(entry + ' chunk ' + m[0] + ' imports ' + b); } } }; check('html.js', ['acorn', 'postcss']); check('css.js', ['acorn', 'sanitize-html']); console.log('Bundle isolation OK'); })\"",
     "verify:pack": "node scripts/verify-pack.mjs",
     "prepublishOnly": "npm run lint && npm run typecheck && npm run build && npm run verify:bundles && npm run test:coverage"
