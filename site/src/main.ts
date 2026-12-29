@@ -3,45 +3,75 @@ import {
   createPureFnCache,
   inspectPureCss,
   inspectPureHtml,
-  PureParseError,
+  inspectPureUi,
   parsePureCss,
   parsePureHtml,
   parsePureUi,
 } from "@samirdamle/pure-parser";
+import {
+  buildCodeSnippet,
+  explainCssReport,
+  explainError,
+  explainHtmlReport,
+  type RemovalNote,
+} from "./explain";
 import { type HighlightLang, highlightCode } from "./highlight";
-import { CSS_PRESETS, FN_PRESETS, HTML_PRESETS, UI_DEFAULT } from "./presets";
+import { CSS_PRESETS, FN_PRESETS, HTML_PRESETS, UI_PRESETS } from "./presets";
 import "./styles.css";
 
-type TabId = "fn" | "html" | "css" | "ui";
+type TabId = "html" | "fn" | "css" | "ui";
 
 const fnCache = createPureFnCache({ maxEntries: 64 });
 
-const state = {
-  tab: "fn" as TabId,
-  theme: "dark" as "dark" | "light",
-  fn: {
-    code: FN_PRESETS[0]!.code,
-    args: FN_PRESETS[0]!.args,
-    allowRandom: false,
-  },
-  html: {
-    input: HTML_PRESETS[0]!.html,
-    allowLinks: true,
-    allowClasses: "card",
-    allowProtocolRelative: false,
-    strict: false,
-  },
-  css: {
-    input: CSS_PRESETS[0]!.css,
-    scope: ".pp-card",
-    allowUrls: false,
-    allowImportant: false,
-    allowCustomProperties: false,
-    allowMedia: false,
-    strict: false,
-  },
-  ui: { ...UI_DEFAULT },
-};
+function createInitialState() {
+  const fnFirst = FN_PRESETS[0]!;
+  const htmlFirst = HTML_PRESETS[0]!;
+  const cssFirst = CSS_PRESETS[0]!;
+  const uiFirst = UI_PRESETS[0]!;
+
+  return {
+    tab: "html" as TabId,
+    theme: "dark" as "dark" | "light",
+    snippetOpen: true,
+    activePresets: {
+      fn: fnFirst.id,
+      html: htmlFirst.id,
+      css: cssFirst.id,
+      ui: uiFirst.id,
+    },
+    fn: {
+      code: fnFirst.code,
+      args: fnFirst.args,
+      allowRandom: false,
+    },
+    html: {
+      input: htmlFirst.html,
+      allowLinks: htmlFirst.allowLinks ?? true,
+      allowClasses: htmlFirst.allowClasses ?? "card",
+      allowProtocolRelative: false,
+      strict: false,
+    },
+    css: {
+      input: cssFirst.css,
+      scope: cssFirst.scope ?? ".pp-card",
+      allowUrls: false,
+      allowImportant: false,
+      allowCustomProperties: false,
+      allowMedia: false,
+      strict: false,
+    },
+    ui: {
+      html: uiFirst.html,
+      css: uiFirst.css,
+      fn: uiFirst.fn,
+      args: uiFirst.args,
+      allowClasses: uiFirst.allowClasses,
+      scope: uiFirst.scope,
+    },
+  };
+}
+
+const state = createInitialState();
 
 const MAX_HASH_LENGTH = 20_000;
 
@@ -88,6 +118,7 @@ function hydrateStateFromHash(): void {
       if (typeof fn.code === "string") state.fn.code = fn.code;
       if (typeof fn.args === "string") state.fn.args = fn.args;
       if (typeof fn.allowRandom === "boolean") state.fn.allowRandom = fn.allowRandom;
+      state.activePresets.fn = "";
     }
 
     const html = parsed.html as Record<string, unknown> | undefined;
@@ -99,6 +130,7 @@ function hydrateStateFromHash(): void {
         state.html.allowProtocolRelative = html.allowProtocolRelative;
       }
       if (typeof html.strict === "boolean") state.html.strict = html.strict;
+      state.activePresets.html = "";
     }
 
     const css = parsed.css as Record<string, unknown> | undefined;
@@ -112,6 +144,7 @@ function hydrateStateFromHash(): void {
       }
       if (typeof css.allowMedia === "boolean") state.css.allowMedia = css.allowMedia;
       if (typeof css.strict === "boolean") state.css.strict = css.strict;
+      state.activePresets.css = "";
     }
 
     const ui = parsed.ui as Record<string, unknown> | undefined;
@@ -122,24 +155,11 @@ function hydrateStateFromHash(): void {
       if (typeof ui.args === "string") state.ui.args = ui.args;
       if (typeof ui.allowClasses === "string") state.ui.allowClasses = ui.allowClasses;
       if (typeof ui.scope === "string") state.ui.scope = ui.scope;
+      state.activePresets.ui = "";
     }
   } catch {
     // Ignore malformed hash payloads safely
   }
-}
-
-function renderCodeEditor(id: string, value: string, lang: HighlightLang, compact = false): string {
-  const trailing = value.endsWith("\n") ? `${value} ` : value;
-  return `
-    <div class="code-editor-wrap ${compact ? "compact" : ""}">
-      <pre class="code-highlight" id="${id}-hl" aria-hidden="true">${highlightCode(trailing, lang)}</pre>
-      <textarea id="${id}" class="code-input" data-hl-lang="${lang}" data-hl-target="${id}-hl" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off">${escapeHtml(value)}</textarea>
-    </div>
-  `;
-}
-
-function renderCopyBtn(targetId: string): string {
-  return `<button class="copy-btn" data-copy-target="${targetId}">Copy</button>`;
 }
 
 function escapeHtml(text: string): string {
@@ -158,14 +178,34 @@ function parseClassList(raw: string): string[] | undefined {
   return items.length > 0 ? items : undefined;
 }
 
-function buildIframeDoc(safeHtml: string, safeCss = ""): string {
+function renderCodeEditor(id: string, value: string, lang: HighlightLang, compact = false): string {
+  const trailing = value.endsWith("\n") ? `${value} ` : value;
+  return `
+    <div class="code-editor-wrap ${compact ? "compact" : ""}">
+      <pre class="code-highlight" id="${id}-hl" aria-hidden="true">${highlightCode(trailing, lang)}</pre>
+      <textarea id="${id}" class="code-input" data-hl-lang="${lang}" data-hl-target="${id}-hl" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off">${escapeHtml(value)}</textarea>
+    </div>
+  `;
+}
+
+function renderCopyBtn(targetId: string, label = "Copy"): string {
+  return `<button class="copy-btn" data-copy-target="${targetId}">${escapeHtml(label)}</button>`;
+}
+
+function buildIframeDoc(safeHtml: string, safeCss = "", theme: "dark" | "light" = "dark"): string {
+  const bg = theme === "light" ? "#ffffff" : "#0f172a";
+  const fg = theme === "light" ? "#0f172a" : "#f1f5f9";
+  const link = theme === "light" ? "#4f46e5" : "#818cf8";
   return `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8">
 <style>
-  body { margin: 0; padding: 14px; font-family: system-ui, -apple-system, sans-serif; color: #f1f5f9; background: #0f172a; }
-  a { color: #818cf8; }
+  body { margin: 0; padding: 14px; font-family: system-ui, -apple-system, sans-serif; color: ${fg}; background: ${bg}; line-height: 1.5; }
+  a { color: ${link}; }
+  h2, h3 { margin: 0 0 8px; }
+  p { margin: 0 0 8px; }
+  p:last-child { margin-bottom: 0; }
   ${safeCss}
 </style>
 </head>
@@ -173,18 +213,37 @@ function buildIframeDoc(safeHtml: string, safeCss = ""): string {
 </html>`;
 }
 
-function formatError(err: unknown): { code: string; message: string; loc?: string } {
-  if (err instanceof PureParseError) {
-    return {
-      code: err.code,
-      message: err.message,
-      loc: err.loc ? `Line ${err.loc.line}, Col ${err.loc.column}` : undefined,
-    };
+function renderRemovalList(notes: RemovalNote[]): string {
+  if (notes.length === 0) {
+    return `<div class="clean-note">Nothing needed cleaning — everything here passed as-is.</div>`;
   }
-  return {
-    code: "ERROR",
-    message: err instanceof Error ? err.message : String(err),
-  };
+  return `
+    <ul class="removal-list">
+      ${notes
+        .map(
+          (n) => `
+          <li>
+            <code class="removal-item">${escapeHtml(n.item)}</code>
+            <span>${escapeHtml(n.reason)}</span>
+          </li>
+        `,
+        )
+        .join("")}
+    </ul>
+  `;
+}
+
+function renderFriendlyErrorBox(err: unknown): string {
+  const info = explainError(err);
+  return `
+    <div class="pane-header">
+      <span class="pane-title">Why we stopped this</span>
+      <span class="badge danger">${escapeHtml(info.headline)}</span>
+    </div>
+    <pre class="output-box error mono">${escapeHtml(info.message)}${info.loc ? `\n${escapeHtml(info.loc)}` : ""}</pre>
+    <p class="helper-note">${escapeHtml(info.tip)}</p>
+    <p class="helper-note muted">Error code: <code>${escapeHtml(info.code)}</code></p>
+  `;
 }
 
 function renderFnOutput(): string {
@@ -200,16 +259,17 @@ function renderFnOutput(): string {
     try {
       const parsed = JSON.parse(state.fn.args || "[]") as unknown;
       if (!Array.isArray(parsed)) {
-        throw new Error("Arguments must be a JSON array.");
+        throw new Error("Wrap your inputs in square brackets, like [120, 0.25].");
       }
       args = parsed;
     } catch (jsonErr) {
       return `
         <div class="pane-header">
-          <span class="pane-title">Result</span>
-          <span class="badge warn">INVALID JSON ARGS</span>
+          <span class="pane-title">Answer</span>
+          <span class="badge warn">Fix input JSON</span>
         </div>
         <pre class="output-box error">${escapeHtml((jsonErr as Error).message)}</pre>
+        <p class="helper-note">Example: <code>[120, 0.25]</code> passes two arguments to your function.</p>
       `;
     }
 
@@ -221,41 +281,31 @@ function renderFnOutput(): string {
     const methodChips =
       r.usedMethods.length > 0
         ? r.usedMethods.map((m) => `<span class="chip mono">${escapeHtml(m)}</span>`).join("")
-        : `<span class="chip">none</span>`;
+        : `<span class="chip">None needed</span>`;
 
     return `
       <div class="pane-header">
-        <span class="pane-title">Execution Output</span>
-        <div style="display:flex;gap:8px;align-items:center">${renderCopyBtn("out-fn-json")}<span class="badge ok">PURE &amp; ISOLATED</span></div>
+        <span class="pane-title">Answer</span>
+        <div class="header-actions">${renderCopyBtn("out-fn-json")}<span class="badge ok">Safe to run</span></div>
       </div>
       <pre class="output-box mono" id="out-fn-json">${highlightCode(JSON.stringify(result, null, 2) ?? String(result), "json")}</pre>
+      <p class="helper-note">Ran safely in a pure tree-walker — zero <code>eval</code> or <code>new Function</code>.</p>
       <div class="metrics-grid">
-        <div class="metric"><div class="metric-k">Compile / Cache</div><div class="metric-v mono">${parseMs.toFixed(2)} ms</div></div>
-        <div class="metric"><div class="metric-k">Execute</div><div class="metric-v mono">${execMs.toFixed(2)} ms</div></div>
-        <div class="metric"><div class="metric-k">AST Depth</div><div class="metric-v mono">${r.astDepth}</div></div>
-        <div class="metric"><div class="metric-k">AST Nodes</div><div class="metric-v mono">${r.nodeCount}</div></div>
+        <div class="metric"><div class="metric-k">Parse / cache</div><div class="metric-v mono">${parseMs.toFixed(2)} ms</div></div>
+        <div class="metric"><div class="metric-k">Run time</div><div class="metric-v mono">${execMs.toFixed(2)} ms</div></div>
+        <div class="metric"><div class="metric-k">Complexity</div><div class="metric-v mono">${r.nodeCount} steps</div></div>
       </div>
-      <div>
-        <div class="pane-title" style="margin-bottom:6px">Params</div>
-        <div class="chips">${r.params.length ? r.params.map((p) => `<span class="chip ok mono">${escapeHtml(p)}</span>`).join("") : `<span class="chip">none</span>`}</div>
+      <div class="sub-group">
+        <div class="pane-title">Inputs accepted</div>
+        <div class="chips">${r.params.length ? r.params.map((p) => `<span class="chip ok mono">${escapeHtml(p)}</span>`).join("") : `<span class="chip">No inputs</span>`}</div>
       </div>
-      <div>
-        <div class="pane-title" style="margin-bottom:6px">Allowed Calls Used</div>
+      <div class="sub-group">
+        <div class="pane-title">Safe helpers used</div>
         <div class="chips">${methodChips}</div>
       </div>
     `;
   } catch (err) {
-    const info = formatError(err);
-    return `
-      <div class="pane-header">
-        <span class="pane-title">Security Gate</span>
-        <span class="badge danger">BLOCKED · ${escapeHtml(info.code)}</span>
-      </div>
-      <pre class="output-box error mono">${escapeHtml(info.message)}${info.loc ? `\n${escapeHtml(info.loc)}` : ""}</pre>
-      <p style="margin:0;font-size:12.5px;color:var(--text-muted)">
-        Zero code ran. The pure AST interpreter rejected this input before execution.
-      </p>
-    `;
+    return renderFriendlyErrorBox(err);
   }
 }
 
@@ -270,43 +320,29 @@ function renderHtmlOutput(): string {
   try {
     const report = inspectPureHtml(state.html.input, options);
     const clean = parsePureHtml(state.html.input, options);
+    const notes = explainHtmlReport(report);
     const badge = report.changed
-      ? `<span class="badge warn">SANITIZED</span>`
-      : `<span class="badge ok">CLEAN</span>`;
-
-    const removedChips = [
-      ...report.removedTags.map(
-        (t) => `<span class="chip danger mono">&lt;${escapeHtml(t)}&gt;</span>`,
-      ),
-      ...report.removedAttributes.map(
-        (a) =>
-          `<span class="chip danger mono">${escapeHtml(a.tag)}[${escapeHtml(a.attribute)}]</span>`,
-      ),
-      ...report.removedSchemes.map(
-        (s) => `<span class="chip danger mono">${escapeHtml(s)}:</span>`,
-      ),
-    ];
+      ? `<span class="badge warn">Cleaned up</span>`
+      : `<span class="badge ok">Already clean</span>`;
 
     return `
       <div class="pane-header">
-        <span class="pane-title">Sanitized HTML</span>
-        <div style="display:flex;gap:8px;align-items:center">${renderCopyBtn("out-html-clean")}${badge}</div>
+        <span class="pane-title">Live preview (isolated box)</span>
+        ${badge}
+      </div>
+      <iframe class="preview-frame" title="Sanitized HTML preview" sandbox="" srcdoc="${escapeHtml(buildIframeDoc(clean, "", state.theme))}"></iframe>
+      <div class="pane-header">
+        <span class="pane-title">Safe HTML output</span>
+        ${renderCopyBtn("out-html-clean")}
       </div>
       <pre class="output-box mono" id="out-html-clean">${highlightCode(clean, "html")}</pre>
-      <div class="pane-title">Sandboxed Preview <span style="opacity:.65">(iframe sandbox="")</span></div>
-      <iframe class="preview-frame" sandbox="" srcdoc="${escapeHtml(buildIframeDoc(clean))}"></iframe>
-      <div class="pane-title">Removed Items (${removedChips.length})</div>
-      <div class="chips">${removedChips.length ? removedChips.join("") : `<span class="chip ok">Nothing removed</span>`}</div>
+      <div class="sub-group">
+        <div class="pane-title">What we cleaned out (${notes.length})</div>
+        ${renderRemovalList(notes)}
+      </div>
     `;
   } catch (err) {
-    const info = formatError(err);
-    return `
-      <div class="pane-header">
-        <span class="pane-title">Strict Policy Gate</span>
-        <span class="badge danger">REJECTED · ${escapeHtml(info.code)}</span>
-      </div>
-      <pre class="output-box error mono">${escapeHtml(info.message)}</pre>
-    `;
+    return renderFriendlyErrorBox(err);
   }
 }
 
@@ -328,65 +364,52 @@ function renderCssOutput(): string {
       ...options,
       allowAtRules: [...options.allowAtRules],
     });
+    const notes = explainCssReport(report);
     const badge = report.changed
-      ? `<span class="badge warn">SANITIZED</span>`
-      : `<span class="badge ok">CLEAN</span>`;
-
-    const removedChips = [
-      ...report.removedAtRules.map((a) => `<span class="chip danger mono">${escapeHtml(a)}</span>`),
-      ...report.removedSelectors.map(
-        (s) => `<span class="chip danger mono">${escapeHtml(s)}</span>`,
-      ),
-      ...report.removedProperties.map(
-        (p) => `<span class="chip danger mono">${escapeHtml(p.property)}</span>`,
-      ),
-      ...report.removedValues.map(
-        (v) => `<span class="chip danger mono">${escapeHtml(v.reason)}</span>`,
-      ),
-    ];
+      ? `<span class="badge warn">Cleaned up</span>`
+      : `<span class="badge ok">Already clean</span>`;
 
     const scopeClass = state.css.scope.trim().startsWith(".")
       ? state.css.scope.trim().slice(1)
       : "";
-    const previewHtml = `<div class="${escapeHtml(scopeClass)}"><div class="card"><span class="badge">Scoped CSS</span><h3 class="title">Safe Presentation Style</h3><p class="body muted">Host page layout stays untouched.</p></div></div>`;
+    const previewHtml = `<div class="${escapeHtml(scopeClass)}"><div class="card"><span class="badge">Scoped style</span><h3 class="title">Your card stays contained</h3><p class="body muted">The rest of your app is completely untouched.</p></div></div>`;
 
     return `
       <div class="pane-header">
-        <span class="pane-title">Sanitized CSS</span>
-        <div style="display:flex;gap:8px;align-items:center">${renderCopyBtn("out-css-clean")}${badge}</div>
+        <span class="pane-title">Live preview (isolated box)</span>
+        ${badge}
       </div>
-      <pre class="output-box mono" id="out-css-clean">${clean ? highlightCode(clean, "css") : escapeHtml("(empty — all rules stripped)")}</pre>
-      <div class="pane-title">Sandboxed Preview</div>
-      <iframe class="preview-frame" sandbox="" srcdoc="${escapeHtml(buildIframeDoc(previewHtml, clean))}"></iframe>
-      <div class="pane-title">Removed Items (${removedChips.length})</div>
-      <div class="chips">${removedChips.length ? removedChips.join("") : `<span class="chip ok">Nothing removed</span>`}</div>
+      <iframe class="preview-frame" title="Sanitized CSS preview" sandbox="" srcdoc="${escapeHtml(buildIframeDoc(previewHtml, clean, state.theme))}"></iframe>
+      <div class="pane-header">
+        <span class="pane-title">Safe CSS output</span>
+        ${renderCopyBtn("out-css-clean")}
+      </div>
+      <pre class="output-box mono" id="out-css-clean">${clean ? highlightCode(clean, "css") : escapeHtml("(Everything was removed because no safe rules remained.)")}</pre>
+      <div class="sub-group">
+        <div class="pane-title">What we cleaned out (${notes.length})</div>
+        ${renderRemovalList(notes)}
+      </div>
     `;
   } catch (err) {
-    const info = formatError(err);
-    return `
-      <div class="pane-header">
-        <span class="pane-title">Policy Gate</span>
-        <span class="badge danger">REJECTED · ${escapeHtml(info.code)}</span>
-      </div>
-      <pre class="output-box error mono">${escapeHtml(info.message)}</pre>
-    `;
+    return renderFriendlyErrorBox(err);
   }
 }
 
 function renderUiOutput(): string {
   try {
     const allowClasses = parseClassList(state.ui.allowClasses);
-    const ui = parsePureUi<(...args: unknown[]) => Record<string, unknown>>(
-      {
-        html: state.ui.html,
-        css: state.ui.css,
-        fn: state.ui.fn,
-      },
-      {
-        allowClasses,
-        scope: state.ui.scope.trim() || undefined,
-      },
-    );
+    const input = {
+      html: state.ui.html,
+      css: state.ui.css,
+      fn: state.ui.fn,
+    };
+    const options = {
+      allowClasses,
+      scope: state.ui.scope.trim() || undefined,
+    };
+
+    const report = inspectPureUi(input, options);
+    const ui = parsePureUi<(...args: unknown[]) => Record<string, unknown>>(input, options);
 
     const parsedArgs = JSON.parse(state.ui.args || "[]") as unknown[];
     const model = ui.fn ? ui.fn(...parsedArgs) : {};
@@ -401,32 +424,58 @@ function renderUiOutput(): string {
     const scopeClass = state.ui.scope.trim().startsWith(".") ? state.ui.scope.trim().slice(1) : "";
     const wrapped = `<div class="${escapeHtml(scopeClass)}">${renderedHtml}</div>`;
 
+    const notes: RemovalNote[] = [
+      ...(report.html ? explainHtmlReport(report.html) : []),
+      ...(report.css ? explainCssReport(report.css) : []),
+    ];
+
+    const badge = report.changed
+      ? `<span class="badge warn">Cleaned up &amp; safe</span>`
+      : `<span class="badge ok">All three safe</span>`;
+
     return `
       <div class="pane-header">
-        <span class="pane-title">Combined Sandboxed Preview</span>
-        <span class="badge ok">JS + HTML + CSS SAFE</span>
+        <span class="pane-title">Live widget preview</span>
+        ${badge}
       </div>
-      <iframe class="preview-frame" style="height:200px" sandbox="" srcdoc="${escapeHtml(buildIframeDoc(wrapped, ui.css ?? ""))}"></iframe>
+      <iframe class="preview-frame preview-tall" title="Combined safe UI preview" sandbox="" srcdoc="${escapeHtml(buildIframeDoc(wrapped, ui.css ?? "", state.theme))}"></iframe>
       <div class="pane-header">
-        <span class="pane-title">Computed Data (from Pure AST)</span>
+        <span class="pane-title">Result from your function</span>
         ${renderCopyBtn("out-ui-data")}
       </div>
-      <pre class="output-box mono" id="out-ui-data" style="max-height:110px">${highlightCode(JSON.stringify(model, null, 2), "json")}</pre>
-      <div class="pane-header">
-        <span class="pane-title">Sanitized CSS</span>
-        ${renderCopyBtn("out-ui-css")}
+      <pre class="output-box mono compact-box" id="out-ui-data">${highlightCode(JSON.stringify(model, null, 2), "json")}</pre>
+      <div class="sub-group">
+        <div class="pane-title">What we cleaned out (${notes.length})</div>
+        ${renderRemovalList(notes)}
       </div>
-      <pre class="output-box mono" id="out-ui-css" style="max-height:130px">${highlightCode(ui.css ?? "", "css")}</pre>
     `;
   } catch (err) {
-    const info = formatError(err);
-    return `
-      <div class="pane-header">
-        <span class="pane-title">Bundle Gate</span>
-        <span class="badge danger">BLOCKED · ${escapeHtml(info.code)}</span>
-      </div>
-      <pre class="output-box error mono">${escapeHtml(info.message)}</pre>
-    `;
+    return renderFriendlyErrorBox(err);
+  }
+}
+
+function updateSnippet(): void {
+  const snippetEl = document.getElementById("snippet-code");
+  if (snippetEl) {
+    snippetEl.innerHTML = highlightCode(buildCodeSnippet(state), "js");
+  }
+}
+
+function attachCopyHandlers(root: ParentNode): void {
+  for (const btn of root.querySelectorAll<HTMLButtonElement>("[data-copy-target]")) {
+    btn.addEventListener("click", () => {
+      const targetId = btn.dataset.copyTarget;
+      const target = targetId ? document.getElementById(targetId) : null;
+      if (!target) {
+        return;
+      }
+      const original = btn.textContent ?? "Copy";
+      navigator.clipboard?.writeText(target.textContent ?? "");
+      btn.textContent = "Copied!";
+      setTimeout(() => {
+        btn.textContent = original;
+      }, 1500);
+    });
   }
 }
 
@@ -435,125 +484,233 @@ function updateOutput(): void {
   if (!outputEl) {
     return;
   }
-  if (state.tab === "fn") {
-    outputEl.innerHTML = renderFnOutput();
-  } else if (state.tab === "html") {
+  if (state.tab === "html") {
     outputEl.innerHTML = renderHtmlOutput();
+  } else if (state.tab === "fn") {
+    outputEl.innerHTML = renderFnOutput();
   } else if (state.tab === "css") {
     outputEl.innerHTML = renderCssOutput();
   } else {
     outputEl.innerHTML = renderUiOutput();
   }
-  for (const btn of outputEl.querySelectorAll<HTMLButtonElement>("[data-copy-target]")) {
-    btn.addEventListener("click", () => {
-      const targetId = btn.dataset.copyTarget;
-      const target = targetId ? document.getElementById(targetId) : null;
-      if (!target) {
-        return;
-      }
-      navigator.clipboard?.writeText(target.textContent ?? "");
-      btn.textContent = "Copied";
-      setTimeout(() => {
-        btn.textContent = "Copy";
-      }, 1500);
-    });
+  attachCopyHandlers(outputEl);
+  updateSnippet();
+}
+
+function getActivePresetDescription(): string {
+  if (state.tab === "html") {
+    return (
+      HTML_PRESETS.find((p) => p.id === state.activePresets.html)?.description ??
+      "Editing custom HTML. Changes clean up and preview as you type."
+    );
   }
+  if (state.tab === "fn") {
+    return (
+      FN_PRESETS.find((p) => p.id === state.activePresets.fn)?.description ??
+      "Editing a custom function. Pure Parser validates it before running."
+    );
+  }
+  if (state.tab === "css") {
+    return (
+      CSS_PRESETS.find((p) => p.id === state.activePresets.css)?.description ??
+      "Editing custom CSS. Only safe visual properties stay."
+    );
+  }
+  return (
+    UI_PRESETS.find((p) => p.id === state.activePresets.ui)?.description ??
+    "Editing all three together with one shared class list and scope."
+  );
 }
 
 function renderPresets(): string {
-  if (state.tab === "fn") {
-    return `
-      <span class="presets-label">Try preset</span>
-      ${FN_PRESETS.map(
-        (p) =>
-          `<button class="preset-btn ${p.kind}" data-fn-preset="${p.id}">${escapeHtml(p.label)}</button>`,
-      ).join("")}
-    `;
-  }
+  let buttons = "";
   if (state.tab === "html") {
-    return `
-      <span class="presets-label">Try preset</span>
-      ${HTML_PRESETS.map(
-        (p) =>
-          `<button class="preset-btn ${p.kind}" data-html-preset="${p.id}">${escapeHtml(p.label)}</button>`,
-      ).join("")}
-    `;
+    buttons = HTML_PRESETS.map(
+      (p) =>
+        `<button class="preset-btn ${p.kind} ${state.activePresets.html === p.id ? "is-selected" : ""}" data-html-preset="${p.id}">${escapeHtml(p.label)}</button>`,
+    ).join("");
+  } else if (state.tab === "fn") {
+    buttons = FN_PRESETS.map(
+      (p) =>
+        `<button class="preset-btn ${p.kind} ${state.activePresets.fn === p.id ? "is-selected" : ""}" data-fn-preset="${p.id}">${escapeHtml(p.label)}</button>`,
+    ).join("");
+  } else if (state.tab === "css") {
+    buttons = CSS_PRESETS.map(
+      (p) =>
+        `<button class="preset-btn ${p.kind} ${state.activePresets.css === p.id ? "is-selected" : ""}" data-css-preset="${p.id}">${escapeHtml(p.label)}</button>`,
+    ).join("");
+  } else {
+    buttons = UI_PRESETS.map(
+      (p) =>
+        `<button class="preset-btn ${p.kind} ${state.activePresets.ui === p.id ? "is-selected" : ""}" data-ui-preset="${p.id}">${escapeHtml(p.label)}</button>`,
+    ).join("");
   }
-  if (state.tab === "css") {
-    return `
-      <span class="presets-label">Try preset</span>
-      ${CSS_PRESETS.map(
-        (p) =>
-          `<button class="preset-btn ${p.kind}" data-css-preset="${p.id}">${escapeHtml(p.label)}</button>`,
-      ).join("")}
-    `;
-  }
-  return `<span class="presets-label">Combined</span><span style="font-size:12px;color:var(--text-muted)">Shared <code>allowClasses</code> and <code>scope</code> policy across HTML, CSS, and pure JS data binding.</span>`;
+
+  return `
+    <div class="presets-top">
+      <div class="presets-buttons">
+        <span class="presets-label">Try an example:</span>
+        ${buttons}
+      </div>
+      <div class="presets-legend">
+        <span class="legend-item"><span class="legend-dot safe"></span>Safe input</span>
+        <span class="legend-item"><span class="legend-dot attack"></span>Risky input</span>
+      </div>
+    </div>
+    <p class="preset-desc">${escapeHtml(getActivePresetDescription())}</p>
+  `;
 }
 
 function renderInputPane(): string {
-  if (state.tab === "fn") {
-    return `
-      <div class="pane-header">
-        <span class="pane-title">Untrusted JS Arrow Function</span>
-        <span class="chip mono">no eval / no Function</span>
-      </div>
-      ${renderCodeEditor("fn-code", state.fn.code, "js")}
-      <div class="pane-header">
-        <span class="pane-title">Arguments (JSON Array)</span>
-      </div>
-      ${renderCodeEditor("fn-args", state.fn.args, "json", true)}
-      <div class="options-bar">
-        <label><input type="checkbox" id="fn-random" ${state.fn.allowRandom ? "checked" : ""}/> allowRandom (Math.random)</label>
-      </div>
-    `;
-  }
   if (state.tab === "html") {
     return `
       <div class="pane-header">
-        <span class="pane-title">Untrusted HTML Input</span>
-        <span class="chip mono">htmlparser2 + sanitize-html</span>
+        <span class="pane-title">Raw HTML (try pasting something sketchy)</span>
       </div>
       ${renderCodeEditor("html-input", state.html.input, "html")}
       <div class="options-bar">
-        <label><input type="checkbox" id="html-links" ${state.html.allowLinks ? "checked" : ""}/> allowLinks</label>
-        <label><input type="checkbox" id="html-proto" ${state.html.allowProtocolRelative ? "checked" : ""}/> allowProtocolRelative</label>
-        <label><input type="checkbox" id="html-strict" ${state.html.strict ? "checked" : ""}/> strict</label>
-        <label>allowClasses <input type="text" id="html-classes" class="text-input mono" value="${escapeHtml(state.html.allowClasses)}" placeholder="card, prose"/></label>
+        <label title="Keep clickable <a> links when they use https:// or mailto:">
+          <input type="checkbox" id="html-links" ${state.html.allowLinks ? "checked" : ""}/> Allow safe links
+        </label>
+        <label title="Allow links like //example.com that omit http: or https:">
+          <input type="checkbox" id="html-proto" ${state.html.allowProtocolRelative ? "checked" : ""}/> Allow // links
+        </label>
+        <label title="Throw an error instead of silently removing bad tags or links">
+          <input type="checkbox" id="html-strict" ${state.html.strict ? "checked" : ""}/> Strict mode (throw)
+        </label>
+        <label class="grow" title="Comma-separated CSS class names allowed on HTML tags">
+          Allowed classes
+          <input type="text" id="html-classes" class="text-input fluid mono" value="${escapeHtml(state.html.allowClasses)}" placeholder="e.g. card, title"/>
+        </label>
+      </div>
+    `;
+  }
+  if (state.tab === "fn") {
+    return `
+      <div class="pane-header">
+        <span class="pane-title">Try a formula or helper function</span>
+        <span class="chip mono">never uses eval</span>
+      </div>
+      ${renderCodeEditor("fn-code", state.fn.code, "js")}
+      <div class="pane-header">
+        <span class="pane-title">Inputs (JSON array)</span>
+      </div>
+      ${renderCodeEditor("fn-args", state.fn.args, "json", true)}
+      <div class="options-bar">
+        <label title="Off by default so the same input always gives the same output">
+          <input type="checkbox" id="fn-random" ${state.fn.allowRandom ? "checked" : ""}/> Allow Math.random()
+        </label>
       </div>
     `;
   }
   if (state.tab === "css") {
     return `
       <div class="pane-header">
-        <span class="pane-title">Untrusted CSS Input</span>
-        <span class="chip mono">PostCSS allowlist</span>
+        <span class="pane-title">Raw CSS (try adding @import or position: fixed)</span>
       </div>
       ${renderCodeEditor("css-input", state.css.input, "css")}
       <div class="options-bar">
-        <label>scope <input type="text" id="css-scope" class="text-input mono" value="${escapeHtml(state.css.scope)}" placeholder=".pp-card"/></label>
-        <label><input type="checkbox" id="css-media" ${state.css.allowMedia ? "checked" : ""}/> @media</label>
-        <label><input type="checkbox" id="css-urls" ${state.css.allowUrls ? "checked" : ""}/> allowUrls</label>
-        <label><input type="checkbox" id="css-important" ${state.css.allowImportant ? "checked" : ""}/> !important</label>
-        <label><input type="checkbox" id="css-vars" ${state.css.allowCustomProperties ? "checked" : ""}/> --vars</label>
-        <label><input type="checkbox" id="css-strict" ${state.css.strict ? "checked" : ""}/> strict</label>
+        <label title="Prefixes every rule so styles stay inside this container">
+          Scope prefix
+          <input type="text" id="css-scope" class="text-input mono" value="${escapeHtml(state.css.scope)}" placeholder=".pp-card"/>
+        </label>
+        <label title="Allow responsive @media queries">
+          <input type="checkbox" id="css-media" ${state.css.allowMedia ? "checked" : ""}/> Allow @media
+        </label>
+        <label title="Allow https:// inside url(...)">
+          <input type="checkbox" id="css-urls" ${state.css.allowUrls ? "checked" : ""}/> Allow url()
+        </label>
+        <label title="Allow !important declarations">
+          <input type="checkbox" id="css-important" ${state.css.allowImportant ? "checked" : ""}/> Allow !important
+        </label>
+        <label title="Allow custom --variables and var()">
+          <input type="checkbox" id="css-vars" ${state.css.allowCustomProperties ? "checked" : ""}/> Allow --vars
+        </label>
+        <label title="Throw an error instead of dropping blocked rules">
+          <input type="checkbox" id="css-strict" ${state.css.strict ? "checked" : ""}/> Strict mode
+        </label>
       </div>
     `;
   }
   return `
-    <div class="pane-title">HTML</div>
+    <p class="helper-note ui-intro">
+      Write HTML, CSS, and a tiny JS helper together. Placeholders like <code>{{name}}</code> and <code>{{score}}</code> get filled safely from what your function returns.
+    </p>
+    <div class="pane-title">HTML template</div>
     ${renderCodeEditor("ui-html", state.ui.html, "html", true)}
-    <div class="pane-title">CSS</div>
+    <div class="pane-title">CSS styles</div>
     ${renderCodeEditor("ui-css", state.ui.css, "css", true)}
-    <div class="pane-title">Pure JS Transform</div>
+    <div class="pane-title">JS helper function</div>
     ${renderCodeEditor("ui-fn", state.ui.fn, "js", true)}
     <div class="options-bar">
-      <label class="grow">allowClasses <input type="text" id="ui-classes" class="text-input fluid mono" value="${escapeHtml(state.ui.allowClasses)}"/></label>
-      <label>scope <input type="text" id="ui-scope" class="text-input mono" value="${escapeHtml(state.ui.scope)}"/></label>
-      <label class="grow" style="flex-basis:100%">args <input type="text" id="ui-args" class="text-input fluid mono" value="${escapeHtml(state.ui.args)}"/></label>
+      <label class="grow" title="One class list applied to both HTML and CSS">
+        Allowed classes
+        <input type="text" id="ui-classes" class="text-input fluid mono" value="${escapeHtml(state.ui.allowClasses)}" placeholder="card, badge, title"/>
+      </label>
+      <label title="Container prefix added to every CSS rule">
+        Scope
+        <input type="text" id="ui-scope" class="text-input mono" value="${escapeHtml(state.ui.scope)}" placeholder=".pp-demo"/>
+      </label>
+      <label class="grow full-row" title="JSON array passed to the JS helper function">
+        Inputs (JSON)
+        <input type="text" id="ui-args" class="text-input fluid mono" value="${escapeHtml(state.ui.args)}"/>
+      </label>
     </div>
   `;
 }
+
+function resetCurrentTab(): void {
+  if (state.tab === "html") {
+    const p = HTML_PRESETS[0]!;
+    state.activePresets.html = p.id;
+    state.html = {
+      input: p.html,
+      allowLinks: p.allowLinks ?? true,
+      allowClasses: p.allowClasses ?? "card",
+      allowProtocolRelative: false,
+      strict: false,
+    };
+  } else if (state.tab === "fn") {
+    const p = FN_PRESETS[0]!;
+    state.activePresets.fn = p.id;
+    state.fn = { code: p.code, args: p.args, allowRandom: false };
+  } else if (state.tab === "css") {
+    const p = CSS_PRESETS[0]!;
+    state.activePresets.css = p.id;
+    state.css = {
+      input: p.css,
+      scope: p.scope ?? ".pp-card",
+      allowUrls: false,
+      allowImportant: false,
+      allowCustomProperties: false,
+      allowMedia: false,
+      strict: false,
+    };
+  } else {
+    const p = UI_PRESETS[0]!;
+    state.activePresets.ui = p.id;
+    state.ui = {
+      html: p.html,
+      css: p.css,
+      fn: p.fn,
+      args: p.args,
+      allowClasses: p.allowClasses,
+      scope: p.scope,
+    };
+  }
+  render();
+}
+
+const QUICK_START_CODE = `import { parsePureFn, parsePureHtml, parsePureCss } from "@samirdamle/pure-parser";
+
+const calcDiscount = parsePureFn("(price, off = 0.2) => Math.round(price * (1 - off))");
+console.log(calcDiscount(120)); // 96
+
+const safeHtml = parsePureHtml('<p onclick="alert(1)">Hello <strong>friend</strong></p>');
+// "<p>Hello <strong>friend</strong></p>"
+
+const safeCss = parsePureCss(".card { color: indigo; position: fixed; }", { scope: ".widget" });
+// ".widget .card { color: indigo; }"`;
 
 function render(): void {
   const app = document.getElementById("app")!;
@@ -564,87 +721,191 @@ function render(): void {
       <div class="container topbar-inner">
         <a class="brand" href="#">
           <span class="brand-mark">{ }</span>
-          <span>@samirdamle/pure-parser</span>
+          <span>pure-parser</span>
           <span class="version-pill mono">v0.4.2</span>
         </a>
-        <div class="nav-actions">
+        <nav class="nav-actions" aria-label="Primary navigation">
+          <a class="nav-link hide-sm" href="#playground">Try it</a>
+          <a class="nav-link hide-sm" href="#why">Why use it</a>
+          <a class="nav-link hide-sm" href="#quickstart">Quick start</a>
+          <a class="nav-link" href="https://github.com/samirdamle/pure-parser#readme" target="_blank" rel="noreferrer">Docs</a>
           <a class="nav-link" href="https://github.com/samirdamle/pure-parser" target="_blank" rel="noreferrer">GitHub</a>
-          <a class="nav-link" href="https://github.com/samirdamle/pure-parser/blob/main/SECURITY.md" target="_blank" rel="noreferrer">Security</a>
-          <button class="icon-btn" id="theme-toggle">${state.theme === "dark" ? "Light" : "Dark"}</button>
-        </div>
+          <button class="icon-btn" id="theme-toggle" aria-label="Switch color theme">${state.theme === "dark" ? "Light mode" : "Dark mode"}</button>
+        </nav>
       </div>
     </header>
 
     <main class="container">
       <section class="hero">
-        <h1>Safely parse untrusted JS, HTML, and CSS before they touch your app.</h1>
-        <p>Built for LLM outputs, user formulas, dynamic cards, and rich templates. Test real exploits right in the live sandbox below.</p>
-        <div class="install-bar mono">
-          <span>npm install @samirdamle/pure-parser</span>
-          <button class="copy-btn" id="copy-install">Copy</button>
+        <h1>Let users and AI hand you JS, HTML, or CSS — without trusting it.</h1>
+        <p>
+          Ever wanted a custom formula box, an AI-generated widget, or user-editable styles without worrying about XSS or <code>eval()</code>?
+          Pure Parser cleans and checks those strings before they ever touch your app.
+        </p>
+        <div class="hero-actions">
+          <div class="install-bar mono">
+            <span id="install-cmd">npm install @samirdamle/pure-parser</span>
+            ${renderCopyBtn("install-cmd")}
+          </div>
+          <a class="secondary-cta" href="#quickstart">See 5-line quick start</a>
         </div>
       </section>
 
-      <section class="playground">
+      <section class="use-cases" aria-label="What you can build">
+        <div class="use-case">
+          <h3>Let users write formulas</h3>
+          <p>Run pricing rules, filters, and spreadsheet math safely — without <code>eval</code> or <code>new Function</code>.</p>
+        </div>
+        <div class="use-case">
+          <h3>Show AI-generated cards</h3>
+          <p>Keep headings, lists, and safe links while stripping scripts, click handlers, and sketchy URLs.</p>
+        </div>
+        <div class="use-case">
+          <h3>Accept custom themes safely</h3>
+          <p>Scope user CSS to one box and block page-breaking tricks like <code>position: fixed</code> or <code>@import</code>.</p>
+        </div>
+      </section>
+
+      <section class="playground" id="playground">
         <div class="tab-bar">
-          <div class="tabs">
-            <button class="tab-btn ${state.tab === "fn" ? "active" : ""}" data-tab="fn">JS Function <span class="tab-sub mono">/fn</span></button>
-            <button class="tab-btn ${state.tab === "html" ? "active" : ""}" data-tab="html">HTML <span class="tab-sub mono">/html</span></button>
-            <button class="tab-btn ${state.tab === "css" ? "active" : ""}" data-tab="css">CSS <span class="tab-sub mono">/css</span></button>
-            <button class="tab-btn ${state.tab === "ui" ? "active" : ""}" data-tab="ui">Combined UI <span class="tab-sub mono">parsePureUi</span></button>
+          <div class="tabs" role="tablist">
+            <button class="tab-btn ${state.tab === "html" ? "active" : ""}" data-tab="html" role="tab" aria-selected="${state.tab === "html"}">HTML <span class="tab-sub mono">/html</span></button>
+            <button class="tab-btn ${state.tab === "fn" ? "active" : ""}" data-tab="fn" role="tab" aria-selected="${state.tab === "fn"}">JS function <span class="tab-sub mono">/fn</span></button>
+            <button class="tab-btn ${state.tab === "css" ? "active" : ""}" data-tab="css" role="tab" aria-selected="${state.tab === "css"}">CSS <span class="tab-sub mono">/css</span></button>
+            <button class="tab-btn ${state.tab === "ui" ? "active" : ""}" data-tab="ui" role="tab" aria-selected="${state.tab === "ui"}">All three <span class="tab-sub mono">parsePureUi</span></button>
           </div>
-          <div style="display:flex;gap:8px;align-items:center">
-            <button class="copy-btn" id="share-link" style="padding:7px 12px;font-size:13px">Share Link</button>
+          <div class="toolbar-right">
+            <span class="live-hint">Updates as you type</span>
+            <button class="copy-btn toolbar-btn" id="reset-tab">Reset</button>
+            <button class="copy-btn toolbar-btn" id="share-link">Share link</button>
           </div>
         </div>
         <div class="presets-row">${renderPresets()}</div>
         <div class="panes">
           <div class="pane">
             ${renderInputPane()}
-            <div style="display:flex;justify-content:flex-end;margin-top:4px">
-              <button class="run-btn" id="run-now">Run &amp; Inspect</button>
+            <div class="run-row">
+              <span class="shortcut-hint">Shortcut: ⌘/Ctrl + Enter</span>
+              <button class="run-btn" id="run-now">Run now</button>
             </div>
           </div>
           <div class="pane" id="output-pane"></div>
         </div>
+        <div class="snippet-panel">
+          <div class="pane-header">
+            <span class="pane-title">Use this in your app</span>
+            <div class="header-actions">
+              ${renderCopyBtn("snippet-code", "Copy code")}
+              <button class="copy-btn" id="toggle-snippet">${state.snippetOpen ? "Hide" : "Show"}</button>
+            </div>
+          </div>
+          ${state.snippetOpen ? `<pre class="output-box mono snippet-box" id="snippet-code"></pre>` : ""}
+        </div>
       </section>
 
-      <section class="cards">
-        <div class="card">
-          <h3>Pure JS AST Interpreter</h3>
-          <p>Evaluates synchronous arrow functions without <code>eval</code> or <code>new Function</code>.</p>
-          <ul>
-            <li>Blocks <code>process</code>, <code>globalThis</code>, <code>fetch</code>, and prototype chains</li>
-            <li>Supports <code>?.</code>, <code>??</code>, <code>...</code>, defaults, rest, and pure array/string helpers</li>
-            <li>Enforces step, depth, array, string, and object budgets</li>
-          </ul>
+      <section class="content-section" id="why">
+        <div class="section-head">
+          <h2>Why not just use <code>eval</code>, regex, or DOMPurify?</h2>
+          <p>Those tools solve pieces of the puzzle, but they leave gaps when you mix user logic, markup, and styles.</p>
         </div>
-        <div class="card">
-          <h3>Presentation-Only HTML</h3>
-          <p>Allows safe formatting while stopping XSS, phishing links, and layout spoofing.</p>
-          <ul>
-            <li>Blocks protocol-relative <code>//</code> URLs and entity-encoded scripts</li>
-            <li>Forces <code>rel="noopener noreferrer nofollow"</code> on links</li>
-            <li>Zero false positives in <code>strict</code> mode on benign markup</li>
-          </ul>
+        <div class="table-wrap">
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th>What you care about</th>
+                <th><code>eval</code> / regex</th>
+                <th>DOMPurify alone</th>
+                <th>pure-parser</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Works under strict CSP (no <code>unsafe-eval</code>)</td>
+                <td class="cell-no">No</td>
+                <td class="cell-muted">HTML only</td>
+                <td class="cell-yes">Yes, everywhere</td>
+              </tr>
+              <tr>
+                <td>Runs safe user JS formulas</td>
+                <td class="cell-no">Unsafe</td>
+                <td class="cell-no">No</td>
+                <td class="cell-yes">Yes, pure AST</td>
+              </tr>
+              <tr>
+                <td>Cleans HTML and CSS with one class list</td>
+                <td class="cell-no">Fragile</td>
+                <td class="cell-muted">HTML only</td>
+                <td class="cell-yes">Yes, built in</td>
+              </tr>
+              <tr>
+                <td>Stops infinite loops and huge payloads</td>
+                <td class="cell-no">Freezes tab</td>
+                <td class="cell-muted">N/A</td>
+                <td class="cell-yes">Built-in limits</td>
+              </tr>
+              <tr>
+                <td>Flags risky input without false alarms on <code>&lt;br/&gt;</code> or <code>&amp;</code></td>
+                <td class="cell-no">No</td>
+                <td class="cell-muted">Strip only</td>
+                <td class="cell-yes">Yes, strict mode</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
-        <div class="card">
-          <h3>Presentation-Only CSS</h3>
-          <p>Parses with PostCSS into a clean deny-by-default stylesheet or <code>CSSStyleSheet</code>.</p>
-          <ul>
-            <li>Blocks <code>@import</code>, <code>@font-face</code>, <code>url()</code>, and hex escapes</li>
-            <li>Blocks <code>position: fixed</code>, <code>z-index</code>, and attribute probes</li>
-            <li>Prefixes every rule with your container <code>scope</code></li>
-          </ul>
+      </section>
+
+      <section class="content-section" id="quickstart">
+        <div class="section-head">
+          <h2>Get started in 3 steps</h2>
+          <p>Grab the whole package or import just the parser you need so your bundle stays light.</p>
+        </div>
+        <div class="steps-grid">
+          <div class="step-card">
+            <h3>1. Install it</h3>
+            <p>Works in Node 22+ and modern browsers with zero runtime config.</p>
+            <div class="mini-code mono">npm install @samirdamle/pure-parser</div>
+          </div>
+          <div class="step-card">
+            <h3>2. Import only what you need</h3>
+            <ul class="import-list mono">
+              <li><span>/fn</span><small>Pure JS formulas</small></li>
+              <li><span>/html</span><small>Clean HTML (no acorn)</small></li>
+              <li><span>/css</span><small>Scoped CSS (no acorn)</small></li>
+              <li><span>(root)</span><small>All three + parsePureUi</small></li>
+            </ul>
+          </div>
+          <div class="step-card">
+            <h3>3. Run your first lines</h3>
+            <p>Parse once, run safely anywhere — or check <code>inspectPure*</code> to see what changed.</p>
+            <div class="step-links">
+              <a href="https://github.com/samirdamle/pure-parser/tree/main/examples" target="_blank" rel="noreferrer">Browse examples →</a>
+              <a href="https://github.com/samirdamle/pure-parser#readme" target="_blank" rel="noreferrer">Read full docs →</a>
+            </div>
+          </div>
+        </div>
+        <div class="quickstart-code-wrap">
+          <div class="pane-header">
+            <span class="pane-title">Copy-paste starter</span>
+            ${renderCopyBtn("quickstart-code")}
+          </div>
+          <pre class="output-box mono" id="quickstart-code">${highlightCode(QUICK_START_CODE, "js")}</pre>
+        </div>
+        <div class="honest-box">
+          <h3>When not to use Pure Parser</h3>
+          <p>
+            It is built for small formulas, user-styled cards, and AI-generated snippets. If you need to run full multi-file Node apps, async network calls, or arbitrary npm packages from untrusted users, reach for a real container or microVM sandbox instead.
+          </p>
         </div>
       </section>
 
       <footer class="footer">
-        <span>MIT License · Built by Samir Damle</span>
+        <span>MIT License · Made by Samir Damle</span>
         <span>
-          <a href="https://github.com/samirdamle/pure-parser/tree/main/docs/adr" target="_blank" rel="noreferrer">ADRs</a> ·
-          <a href="https://github.com/samirdamle/pure-parser/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">Changelog</a> ·
-          <a href="https://github.com/samirdamle/pure-parser/releases" target="_blank" rel="noreferrer">Releases</a>
+          <a href="https://github.com/samirdamle/pure-parser#readme" target="_blank" rel="noreferrer">README</a> ·
+          <a href="https://github.com/samirdamle/pure-parser/tree/main/examples" target="_blank" rel="noreferrer">Examples</a> ·
+          <a href="https://github.com/samirdamle/pure-parser/blob/main/SECURITY.md" target="_blank" rel="noreferrer">Security</a> ·
+          <a href="https://github.com/samirdamle/pure-parser/tree/main/docs/adr" target="_blank" rel="noreferrer">Design notes</a> ·
+          <a href="https://github.com/samirdamle/pure-parser/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">Changelog</a>
         </span>
       </footer>
     </main>
@@ -655,19 +916,19 @@ function render(): void {
 }
 
 function bindEvents(): void {
+  attachCopyHandlers(document);
+
   document.getElementById("theme-toggle")?.addEventListener("click", () => {
     state.theme = state.theme === "dark" ? "light" : "dark";
     render();
   });
 
-  document.getElementById("copy-install")?.addEventListener("click", (ev) => {
-    const btn = ev.currentTarget as HTMLButtonElement;
-    navigator.clipboard?.writeText("npm install @samirdamle/pure-parser");
-    btn.textContent = "Copied";
-    setTimeout(() => {
-      btn.textContent = "Copy";
-    }, 1500);
+  document.getElementById("toggle-snippet")?.addEventListener("click", () => {
+    state.snippetOpen = !state.snippetOpen;
+    render();
   });
+
+  document.getElementById("reset-tab")?.addEventListener("click", resetCurrentTab);
 
   document.getElementById("share-link")?.addEventListener("click", (ev) => {
     const btn = ev.currentTarget as HTMLButtonElement;
@@ -675,15 +936,15 @@ function bindEvents(): void {
     if (hash.length > MAX_HASH_LENGTH) {
       btn.textContent = "Too large";
       setTimeout(() => {
-        btn.textContent = "Share Link";
+        btn.textContent = "Share link";
       }, 1800);
       return;
     }
     window.history.replaceState(null, "", hash);
     navigator.clipboard?.writeText(window.location.href);
-    btn.textContent = "Link copied";
+    btn.textContent = "Link copied!";
     setTimeout(() => {
-      btn.textContent = "Share Link";
+      btn.textContent = "Share link";
     }, 1800);
   });
 
@@ -700,6 +961,7 @@ function bindEvents(): void {
     btn.addEventListener("click", () => {
       const preset = FN_PRESETS.find((p) => p.id === btn.dataset.fnPreset);
       if (preset) {
+        state.activePresets.fn = preset.id;
         state.fn.code = preset.code;
         state.fn.args = preset.args;
         state.fn.allowRandom = false;
@@ -712,6 +974,7 @@ function bindEvents(): void {
     btn.addEventListener("click", () => {
       const preset = HTML_PRESETS.find((p) => p.id === btn.dataset.htmlPreset);
       if (preset) {
+        state.activePresets.html = preset.id;
         state.html.input = preset.html;
         state.html.allowLinks = preset.allowLinks ?? false;
         state.html.allowClasses = preset.allowClasses ?? "";
@@ -724,8 +987,27 @@ function bindEvents(): void {
     btn.addEventListener("click", () => {
       const preset = CSS_PRESETS.find((p) => p.id === btn.dataset.cssPreset);
       if (preset) {
+        state.activePresets.css = preset.id;
         state.css.input = preset.css;
         state.css.scope = preset.scope ?? ".pp-card";
+        render();
+      }
+    });
+  }
+
+  for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-ui-preset]")) {
+    btn.addEventListener("click", () => {
+      const preset = UI_PRESETS.find((p) => p.id === btn.dataset.uiPreset);
+      if (preset) {
+        state.activePresets.ui = preset.id;
+        state.ui = {
+          html: preset.html,
+          css: preset.css,
+          fn: preset.fn,
+          args: preset.args,
+          allowClasses: preset.allowClasses,
+          scope: preset.scope,
+        };
         render();
       }
     });
@@ -759,6 +1041,7 @@ function bindEvents(): void {
       updateOutput();
     });
   };
+
   const bindCheck = (id: string, onChange: (checked: boolean) => void) => {
     document.getElementById(id)?.addEventListener("change", (ev) => {
       onChange((ev.currentTarget as HTMLInputElement).checked);
@@ -767,6 +1050,7 @@ function bindEvents(): void {
   };
 
   bindText("fn-code", (v) => {
+    state.activePresets.fn = "";
     state.fn.code = v;
   });
   bindText("fn-args", (v) => {
@@ -777,6 +1061,7 @@ function bindEvents(): void {
   });
 
   bindText("html-input", (v) => {
+    state.activePresets.html = "";
     state.html.input = v;
   });
   bindText("html-classes", (v) => {
@@ -793,6 +1078,7 @@ function bindEvents(): void {
   });
 
   bindText("css-input", (v) => {
+    state.activePresets.css = "";
     state.css.input = v;
   });
   bindText("css-scope", (v) => {
@@ -815,12 +1101,15 @@ function bindEvents(): void {
   });
 
   bindText("ui-html", (v) => {
+    state.activePresets.ui = "";
     state.ui.html = v;
   });
   bindText("ui-css", (v) => {
+    state.activePresets.ui = "";
     state.ui.css = v;
   });
   bindText("ui-fn", (v) => {
+    state.activePresets.ui = "";
     state.ui.fn = v;
   });
   bindText("ui-classes", (v) => {
