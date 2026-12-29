@@ -202,7 +202,8 @@ function buildIframeDoc(safeHtml: string, safeCss = "", theme: "dark" | "light" 
 <meta charset="utf-8">
 <style>
   body { margin: 0; padding: 14px; font-family: system-ui, -apple-system, sans-serif; color: ${fg}; background: ${bg}; line-height: 1.5; }
-  a { color: ${link}; }
+  a[href] { color: ${link}; text-decoration: underline; }
+  a:not([href]) { color: inherit; cursor: default; opacity: 0.72; }
   h2, h3 { margin: 0 0 8px; }
   p { margin: 0 0 8px; }
   p:last-child { margin-bottom: 0; }

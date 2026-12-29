@@ -62,6 +62,7 @@ describe("explainHtmlReport", () => {
         { tag: "p", attribute: "style" },
         { tag: "a", attribute: "target" },
         { tag: "a", attribute: "href" },
+        { tag: "a", attribute: "href" },
         { tag: "div", attribute: "data-custom" },
       ],
       removedSchemes: ["javascript", "//", "data", "ftp"],
@@ -94,7 +95,7 @@ describe("explainHtmlReport", () => {
         item: "target on <a>",
         reason: "Removed so links cannot control how tabs open without your approval.",
       },
-      { item: "href on <a>", reason: "Unsafe or disallowed URL removed from <a>." },
+      { item: "href on <a> (×2)", reason: "Unsafe or disallowed URL removed from <a>." },
       {
         item: "data-custom on <div>",
         reason: "Attribute is not allowed on <div>, so we dropped it.",
@@ -155,7 +156,7 @@ describe("explainCssReport", () => {
     const widthEntries = notes.filter((n) => n.item === "width");
     expect(widthEntries).toHaveLength(1);
     expect(widthEntries[0]?.reason).toContain("expression()");
-    expect(notes.find((n) => n.item === "font-weight")?.reason).toContain("!important");
+    expect(notes.find((n) => n.item === "font-weight")?.reason).toContain("flag removed");
     expect(notes.find((n) => n.item === "@import")?.reason).toContain("outside files");
     expect(notes.find((n) => n.item === "@supports")?.reason).toContain("explicitly allow");
     expect(notes.find((n) => n.item === 'input[value^="s"]')?.reason).toContain("secret input");
