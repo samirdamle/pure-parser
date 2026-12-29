@@ -15,5 +15,5 @@
       "@samirdamle/pure-parser/css": ["./src/css/index.ts"]
     }
   },
-  "include": ["site/src"]
+  "include": ["site/src", "test/site-explain.test.ts"]
 }
