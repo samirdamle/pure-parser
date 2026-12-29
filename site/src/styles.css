@@ -366,10 +366,15 @@ textarea,
 
 .presets-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 14px;
+  gap: 8px 16px;
+}
+
+@media (max-width: 720px) {
+  .presets-top {
+    flex-wrap: wrap;
+  }
 }
 
 .presets-buttons {
@@ -391,6 +396,9 @@ textarea,
   gap: 12px;
   font-size: 12px;
   color: var(--text-muted);
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding-top: 5px;
 }
 
 .legend-item {
@@ -841,7 +849,7 @@ textarea,
 }
 
 .snippet-box {
-  max-height: 240px;
+  max-height: 460px;
 }
 
 /* Content Sections */

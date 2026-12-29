@@ -112,9 +112,23 @@ export function explainHtmlReport(report: PureHtmlReport): RemovalNote[] {
   for (const tag of report.removedTags) {
     notes.push({ item: `<${tag}>`, reason: describeHtmlTag(tag) });
   }
+  const attrCounts = new Map<string, { tag: string; attribute: string; count: number }>();
   for (const entry of report.removedAttributes) {
+    const key = `${entry.tag}\0${entry.attribute}`;
+    const existing = attrCounts.get(key);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      attrCounts.set(key, { tag: entry.tag, attribute: entry.attribute, count: 1 });
+    }
+  }
+  for (const entry of attrCounts.values()) {
+    const label =
+      entry.count > 1
+        ? `${entry.attribute} on <${entry.tag}> (×${entry.count})`
+        : `${entry.attribute} on <${entry.tag}>`;
     notes.push({
-      item: `${entry.attribute} on <${entry.tag}>`,
+      item: label,
       reason: describeHtmlAttribute(entry.tag, entry.attribute),
     });
   }
@@ -147,7 +161,7 @@ function describeCssReason(property: string, rawReason: string): string {
     return "Dropped so it cannot block clicks on your real buttons.";
   }
   if (r.includes("!important")) {
-    return "Dropped because !important is off unless you opt in below.";
+    return "!important flag removed (the property itself stays) unless you opt in below.";
   }
   if (r.includes("expression")) {
     return "Dropped legacy CSS expression() because it was used to run scripts.";
