@@ -238,7 +238,7 @@ function renderFriendlyErrorBox(err: unknown): string {
   const info = explainError(err);
   return `
     <div class="pane-header">
-      <span class="pane-title">Why we stopped this</span>
+      <span class="pane-title">Blocked before running</span>
       <span class="badge danger">${escapeHtml(info.headline)}</span>
     </div>
     <pre class="output-box error mono">${escapeHtml(info.message)}${info.loc ? `\n${escapeHtml(info.loc)}` : ""}</pre>
@@ -290,7 +290,7 @@ function renderFnOutput(): string {
         <div class="header-actions">${renderCopyBtn("out-fn-json")}<span class="badge ok">Safe to run</span></div>
       </div>
       <pre class="output-box mono" id="out-fn-json">${highlightCode(JSON.stringify(result, null, 2) ?? String(result), "json")}</pre>
-      <p class="helper-note">Ran safely in a pure tree-walker — zero <code>eval</code> or <code>new Function</code>.</p>
+      <p class="helper-note">Evaluated by the pure AST interpreter without <code>eval</code> or <code>new Function</code>.</p>
       <div class="metrics-grid">
         <div class="metric"><div class="metric-k">Parse / cache</div><div class="metric-v mono">${parseMs.toFixed(2)} ms</div></div>
         <div class="metric"><div class="metric-k">Run time</div><div class="metric-v mono">${execMs.toFixed(2)} ms</div></div>
@@ -338,7 +338,7 @@ function renderHtmlOutput(): string {
       </div>
       <pre class="output-box mono" id="out-html-clean">${highlightCode(clean, "html")}</pre>
       <div class="sub-group">
-        <div class="pane-title">What we cleaned out (${notes.length})</div>
+        <div class="pane-title">Removed items (${notes.length})</div>
         ${renderRemovalList(notes)}
       </div>
     `;
@@ -387,7 +387,7 @@ function renderCssOutput(): string {
       </div>
       <pre class="output-box mono" id="out-css-clean">${clean ? highlightCode(clean, "css") : escapeHtml("(Everything was removed because no safe rules remained.)")}</pre>
       <div class="sub-group">
-        <div class="pane-title">What we cleaned out (${notes.length})</div>
+        <div class="pane-title">Removed items (${notes.length})</div>
         ${renderRemovalList(notes)}
       </div>
     `;
@@ -446,7 +446,7 @@ function renderUiOutput(): string {
       </div>
       <pre class="output-box mono compact-box" id="out-ui-data">${highlightCode(JSON.stringify(model, null, 2), "json")}</pre>
       <div class="sub-group">
-        <div class="pane-title">What we cleaned out (${notes.length})</div>
+        <div class="pane-title">Removed items (${notes.length})</div>
         ${renderRemovalList(notes)}
       </div>
     `;
@@ -566,7 +566,7 @@ function renderInputPane(): string {
   if (state.tab === "html") {
     return `
       <div class="pane-header">
-        <span class="pane-title">Raw HTML (try pasting something sketchy)</span>
+        <span class="pane-title">Input HTML</span>
       </div>
       ${renderCodeEditor("html-input", state.html.input, "html")}
       <div class="options-bar">
@@ -589,8 +589,8 @@ function renderInputPane(): string {
   if (state.tab === "fn") {
     return `
       <div class="pane-header">
-        <span class="pane-title">Try a formula or helper function</span>
-        <span class="chip mono">never uses eval</span>
+        <span class="pane-title">Input JS function</span>
+        <span class="chip mono">no eval</span>
       </div>
       ${renderCodeEditor("fn-code", state.fn.code, "js")}
       <div class="pane-header">
@@ -607,7 +607,7 @@ function renderInputPane(): string {
   if (state.tab === "css") {
     return `
       <div class="pane-header">
-        <span class="pane-title">Raw CSS (try adding @import or position: fixed)</span>
+        <span class="pane-title">Input CSS</span>
       </div>
       ${renderCodeEditor("css-input", state.css.input, "css")}
       <div class="options-bar">
@@ -635,7 +635,7 @@ function renderInputPane(): string {
   }
   return `
     <p class="helper-note ui-intro">
-      Write HTML, CSS, and a tiny JS helper together. Placeholders like <code>{{name}}</code> and <code>{{score}}</code> get filled safely from what your function returns.
+      Parse HTML, CSS, and a JS function together. Placeholders like <code>{{name}}</code> and <code>{{score}}</code> fill from the function return value.
     </p>
     <div class="pane-title">HTML template</div>
     ${renderCodeEditor("ui-html", state.ui.html, "html", true)}
@@ -738,32 +738,32 @@ function render(): void {
 
     <main class="container">
       <section class="hero">
-        <h1>Let users and AI hand you JS, HTML, or CSS — without trusting it.</h1>
-        <p>
-          Ever wanted a custom formula box, an AI-generated widget, or user-editable styles without worrying about XSS or <code>eval()</code>?
-          Pure Parser cleans and checks those strings before they ever touch your app.
-        </p>
+        <h1>Convert JS, HTML, and CSS text into safe, executable code.</h1>
+        <ul class="hero-points">
+          <li>Parse AI-generated JavaScript code with confidence</li>
+          <li>Let users paste their HTML and CSS for templates and styles</li>
+        </ul>
         <div class="hero-actions">
           <div class="install-bar mono">
             <span id="install-cmd">npm install @samirdamle/pure-parser</span>
             ${renderCopyBtn("install-cmd")}
           </div>
-          <a class="secondary-cta" href="#quickstart">See 5-line quick start</a>
+          <a class="secondary-cta" href="#quickstart">Quick start</a>
         </div>
       </section>
 
-      <section class="use-cases" aria-label="What you can build">
+      <section class="use-cases" aria-label="Use cases">
         <div class="use-case">
-          <h3>Let users write formulas</h3>
-          <p>Run pricing rules, filters, and spreadsheet math safely — without <code>eval</code> or <code>new Function</code>.</p>
+          <h3>Run user formulas</h3>
+          <p>Execute pricing rules and filters without <code>eval</code> or <code>new Function</code>.</p>
         </div>
         <div class="use-case">
-          <h3>Show AI-generated cards</h3>
-          <p>Keep headings, lists, and safe links while stripping scripts, click handlers, and sketchy URLs.</p>
+          <h3>Parse AI-generated UI</h3>
+          <p>Keep clean markup and links. Strip scripts, handlers, and unsafe URLs.</p>
         </div>
         <div class="use-case">
-          <h3>Accept custom themes safely</h3>
-          <p>Scope user CSS to one box and block page-breaking tricks like <code>position: fixed</code> or <code>@import</code>.</p>
+          <h3>Style user templates</h3>
+          <p>Scope pasted CSS to one container. Block <code>@import</code> and fixed overlays.</p>
         </div>
       </section>
 
@@ -806,8 +806,8 @@ function render(): void {
 
       <section class="content-section" id="why">
         <div class="section-head">
-          <h2>Why not just use <code>eval</code>, regex, or DOMPurify?</h2>
-          <p>Those tools solve pieces of the puzzle, but they leave gaps when you mix user logic, markup, and styles.</p>
+          <h2>Compare with <code>eval</code>, regex, and DOMPurify</h2>
+          <p>Handle JS functions, HTML templates, and scoped CSS with one package and shared rules.</p>
         </div>
         <div class="table-wrap">
           <table class="compare-table">
@@ -857,44 +857,44 @@ function render(): void {
 
       <section class="content-section" id="quickstart">
         <div class="section-head">
-          <h2>Get started in 3 steps</h2>
-          <p>Grab the whole package or import just the parser you need so your bundle stays light.</p>
+          <h2>Quick start</h2>
+          <p>Install the package. Import only the parser you need.</p>
         </div>
         <div class="steps-grid">
           <div class="step-card">
-            <h3>1. Install it</h3>
-            <p>Works in Node 22+ and modern browsers with zero runtime config.</p>
+            <h3>1. Install</h3>
+            <p>Works in Node 22+ and modern browsers.</p>
             <div class="mini-code mono">npm install @samirdamle/pure-parser</div>
           </div>
           <div class="step-card">
-            <h3>2. Import only what you need</h3>
+            <h3>2. Import</h3>
             <ul class="import-list mono">
-              <li><span>/fn</span><small>Pure JS formulas</small></li>
+              <li><span>/fn</span><small>Pure JS functions</small></li>
               <li><span>/html</span><small>Clean HTML (no acorn)</small></li>
               <li><span>/css</span><small>Scoped CSS (no acorn)</small></li>
               <li><span>(root)</span><small>All three + parsePureUi</small></li>
             </ul>
           </div>
           <div class="step-card">
-            <h3>3. Run your first lines</h3>
-            <p>Parse once, run safely anywhere — or check <code>inspectPure*</code> to see what changed.</p>
+            <h3>3. Parse and run</h3>
+            <p>Use <code>parsePure*</code> to convert text. Use <code>inspectPure*</code> to see removed items.</p>
             <div class="step-links">
-              <a href="https://github.com/samirdamle/pure-parser/tree/main/examples" target="_blank" rel="noreferrer">Browse examples →</a>
-              <a href="https://github.com/samirdamle/pure-parser#readme" target="_blank" rel="noreferrer">Read full docs →</a>
+              <a href="https://github.com/samirdamle/pure-parser/tree/main/examples" target="_blank" rel="noreferrer">Examples →</a>
+              <a href="https://github.com/samirdamle/pure-parser#readme" target="_blank" rel="noreferrer">Docs →</a>
             </div>
           </div>
         </div>
         <div class="quickstart-code-wrap">
           <div class="pane-header">
-            <span class="pane-title">Copy-paste starter</span>
+            <span class="pane-title">Starter code</span>
             ${renderCopyBtn("quickstart-code")}
           </div>
           <pre class="output-box mono" id="quickstart-code">${highlightCode(QUICK_START_CODE, "js")}</pre>
         </div>
         <div class="honest-box">
-          <h3>When not to use Pure Parser</h3>
+          <h3>What Pure Parser does not do</h3>
           <p>
-            It is built for small formulas, user-styled cards, and AI-generated snippets. If you need to run full multi-file Node apps, async network calls, or arbitrary npm packages from untrusted users, reach for a real container or microVM sandbox instead.
+            Pure Parser handles pure arrow functions, presentation HTML, and scoped CSS. It does not run multi-file Node apps, async network calls, or arbitrary npm packages. Use a container or microVM for full backend workloads.
           </p>
         </div>
       </section>
