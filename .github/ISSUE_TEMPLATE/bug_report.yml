@@ -1,0 +1,38 @@
+name: Bug report
+description: Report a bug, regression, or unexpected parser behavior
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear summary of the bug and expected behavior.
+    validations:
+      required: true
+  - type: dropdown
+    id: entry
+    attributes:
+      label: Entry point
+      options:
+        - "@samirdamle/pure-parser"
+        - "@samirdamle/pure-parser/fn"
+        - "@samirdamle/pure-parser/html"
+        - "@samirdamle/pure-parser/css"
+        - "Demo site (site/)"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      placeholder: |
+        import { parsePureFn } from "@samirdamle/pure-parser/fn";
+        ...
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: Runtime & version
+      placeholder: "Node 22.12 / Chrome 131 / @samirdamle/pure-parser@0.4.2"
