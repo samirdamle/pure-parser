@@ -721,7 +721,7 @@ function render(): void {
     <header class="topbar">
       <div class="container topbar-inner">
         <a class="brand" href="#">
-          <span class="brand-mark">{ }</span>
+          <span class="brand-mark">{ 👌 }</span>
           <span>pure-parser</span>
           <span class="version-pill mono">v0.4.2</span>
         </a>
