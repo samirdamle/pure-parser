@@ -7,7 +7,10 @@
 > Note: The npm version badge displays after the first publish to npm.
 > **Live Playground:** https://samirdamle.github.io/pure-parser/
 
-Safely parse untrusted strings (such as LLM outputs, user formulas, and dynamic templates) into **pure JavaScript functions**, **presentation-only HTML**, and **presentation-only CSS**.
+**Convert JS, HTML, and CSS text into safe, executable code.**
+
+- Parse AI-generated JavaScript code with confidence
+- Let users paste their HTML and CSS for templates and styles
 
 ## Highlights
 
