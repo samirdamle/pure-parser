@@ -357,3 +357,54 @@ export function parsePureStyleSheet(dirtyCss: string, options: PureCssOptions = 
   sheet.replaceSync(safeCss);
   return sheet;
 }
+
+export type CssPolicyPresetName = "strict" | "card" | "email";
+
+const CARD_SAFE_CLASSES = [
+  "card",
+  "badge",
+  "title",
+  "body",
+  "muted",
+  "button",
+  "grid",
+  "stack",
+] as const;
+
+export const CSS_POLICY_PRESETS: Readonly<Record<CssPolicyPresetName, Readonly<PureCssOptions>>> =
+  Object.freeze({
+    strict: Object.freeze({
+      strict: true,
+      allowUrls: false,
+      allowImportant: false,
+      allowCustomProperties: false,
+      allowAtRules: [],
+    }),
+    card: Object.freeze({
+      scope: ".pp-card",
+      allowUrls: false,
+      allowImportant: false,
+      allowCustomProperties: false,
+      allowAtRules: ["media"] as PureCssAtRule[],
+      allowClasses: CARD_SAFE_CLASSES,
+    }),
+    email: Object.freeze({
+      allowUrls: false,
+      allowImportant: false,
+      allowCustomProperties: false,
+      allowAtRules: [],
+      allowGlobalSelectors: false,
+      allowIdSelectors: false,
+      allowAttributeSelectors: false,
+    }),
+  });
+
+export function createCssPolicy(
+  preset: CssPolicyPresetName,
+  overrides: PureCssOptions = {},
+): PureCssOptions {
+  return {
+    ...CSS_POLICY_PRESETS[preset],
+    ...overrides,
+  };
+}

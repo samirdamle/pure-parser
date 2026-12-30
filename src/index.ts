@@ -1,5 +1,8 @@
 import {
+  CSS_POLICY_PRESETS,
   type CssClassAllowlist,
+  type CssPolicyPresetName,
+  createCssPolicy,
   DEFAULT_PURE_CSS_LIMITS,
   inspectPureCss,
   PRESENTATION_CSS_PROPERTIES,
@@ -36,6 +39,9 @@ import {
 import {
   type ClassAllowlist,
   createDomPurifyConfig,
+  createHtmlPolicy,
+  HTML_POLICY_PRESETS,
+  type HtmlPolicyPresetName,
   INHERENTLY_UNSAFE_TAGS,
   inspectPureHtml,
   PRESENTATION_TAGS,
@@ -95,6 +101,8 @@ export type {
   ClassAllowlist,
   CompiledPureFn,
   CssClassAllowlist,
+  CssPolicyPresetName,
+  HtmlPolicyPresetName,
   LruAstCache,
   PureCssAtRule,
   PureCssLimits,
@@ -117,11 +125,15 @@ export type {
   SourceLocation,
 };
 export {
+  CSS_POLICY_PRESETS,
   compilePureFn,
+  createCssPolicy,
   createDomPurifyConfig,
+  createHtmlPolicy,
   createPureFnCache,
   DEFAULT_PURE_CSS_LIMITS,
   DEFAULT_PURE_FN_LIMITS,
+  HTML_POLICY_PRESETS,
   INHERENTLY_UNSAFE_TAGS,
   inspectPureCss,
   inspectPureFn,
