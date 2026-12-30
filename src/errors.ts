@@ -33,3 +33,16 @@ export class PureParseError extends Error {
     this.loc = loc;
   }
 }
+
+export type PureParseResult<T> = { ok: true; value: T } | { ok: false; error: PureParseError };
+
+export function runSafe<T>(fn: () => T): PureParseResult<T> {
+  try {
+    return { ok: true, value: fn() };
+  } catch (err) {
+    if (err instanceof PureParseError) {
+      return { ok: false, error: err };
+    }
+    throw err;
+  }
+}

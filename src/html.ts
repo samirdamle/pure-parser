@@ -1,6 +1,6 @@
 import { Parser } from "htmlparser2";
 import sanitizeHtml from "sanitize-html";
-import { PureParseError } from "./errors";
+import { PureParseError, type PureParseResult, runSafe } from "./errors";
 
 export type ClassAllowlist =
   boolean | readonly string[] | RegExp | ((className: string, tag: string) => boolean);
@@ -433,4 +433,11 @@ export function parsePureHtml(dirtyHtml: string, options: PureHtmlOptions = {}):
     );
   }
   return report.html;
+}
+
+export function safeParsePureHtml(
+  dirtyHtml: string,
+  options: PureHtmlOptions = {},
+): PureParseResult<string> {
+  return runSafe(() => parsePureHtml(dirtyHtml, options));
 }
