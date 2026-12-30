@@ -43,8 +43,7 @@ export const FN_PRESETS: FnPreset[] = [
   {
     id: "quick-discount",
     label: "Simple discount",
-    description:
-      "A friendly one-liner. Change the price or discount below and watch the answer update right away.",
+    description: "Basic pricing formula. Edit price or discount to update the result.",
     kind: "safe",
     code: `// Simple pricing formula — safe to run without eval
 (price, discount = 0.2) => ({
@@ -57,8 +56,7 @@ export const FN_PRESETS: FnPreset[] = [
   {
     id: "order-total",
     label: "Cart total",
-    description:
-      "Filters out inactive items and totals the rest using everyday helpers like filter, reduce, ?., and ??.",
+    description: "Filters active items and calculates totals with filter, reduce, ?., and ??.",
     kind: "safe",
     code: `// Sum active items safely with ?., ??, and array helpers
 (order = { items: [] }) => {
@@ -84,8 +82,7 @@ export const FN_PRESETS: FnPreset[] = [
   {
     id: "defaults-rest",
     label: "Stats helper",
-    description:
-      "Uses default values and rest arguments to turn a list of numbers into a quick summary.",
+    description: "Uses default values and rest arguments to summarize a number list.",
     kind: "safe",
     code: `(label = "Summary", ...values) => ({
   label: label.trim().toUpperCase(),
@@ -98,8 +95,7 @@ export const FN_PRESETS: FnPreset[] = [
   {
     id: "attack-env",
     label: "Try reading secrets",
-    description:
-      "This snippet tries to peek at process.env. Pure Parser spots it and stops it before anything runs.",
+    description: "Reads process.env. Blocked before execution.",
     kind: "attack",
     code: `// Tries to read server environment variables
 () => process.env.SECRET_TOKEN`,
@@ -108,8 +104,7 @@ export const FN_PRESETS: FnPreset[] = [
   {
     id: "attack-rce",
     label: "Try sneaking out via Math",
-    description:
-      "A clever trick that shadows Math to grab the Function constructor. Blocked before a single line executes.",
+    description: "Shadows Math to reach Function. Blocked before execution.",
     kind: "attack",
     code: `// Tries to escape by shadowing Math and reaching Function
 () => {
@@ -127,8 +122,7 @@ export const FN_PRESETS: FnPreset[] = [
   {
     id: "attack-proto",
     label: "Try mutating Object",
-    description:
-      "Attempts to pollute shared prototypes for the rest of your app. Stopped right at parse time.",
+    description: "Attempts to modify Object.prototype. Blocked at parse time.",
     kind: "attack",
     code: `// Tries to modify Object.prototype
 () => Object.assign(Object.getPrototypeOf({}), { pwned: true })`,
@@ -138,7 +132,7 @@ export const FN_PRESETS: FnPreset[] = [
     id: "attack-random",
     label: "Try Math.random()",
     description:
-      "Blocked by default so functions stay predictable. Toggle 'Allow Math.random()' below to opt in.",
+      "Blocked by default for deterministic output. Enable Allow Math.random() to opt in.",
     kind: "attack",
     code: `// Blocked by default so outputs stay predictable
 () => Math.random()`,
@@ -147,8 +141,7 @@ export const FN_PRESETS: FnPreset[] = [
   {
     id: "attack-loop",
     label: "Try an infinite loop",
-    description:
-      "A while(true) loop would freeze your tab with eval(). Here it is rejected before it ever runs.",
+    description: "while(true) loop rejected at parse time.",
     kind: "attack",
     code: `(x) => { while (true) {} return x; }`,
     args: `[1]`,
@@ -160,7 +153,7 @@ export const HTML_PRESETS: HtmlPreset[] = [
     id: "xss-mix",
     label: "Card with sneaky scripts",
     description:
-      "Real formatting stays intact and renders cleanly, while scripts, click handlers, and sketchy links vanish.",
+      "Keeps safe HTML formatting. Removes script tags, onclick handlers, and unsafe URLs.",
     kind: "attack",
     html: `<div class="card fixed inset-0 z-50">
   <h2 onclick="alert(1)">Quarterly Update</h2>
@@ -176,8 +169,7 @@ export const HTML_PRESETS: HtmlPreset[] = [
   {
     id: "benign-norm",
     label: "Everyday formatting",
-    description:
-      "Normal HTML like uppercase tags, ampersands, and <br/> passes cleanly — even with strict mode turned on.",
+    description: "Uppercase tags, ampersands, and <br/> pass cleanly, including in strict mode.",
     kind: "safe",
     html: `<DIV>
   <p>Profit & loss: A & B</p>
@@ -191,8 +183,7 @@ export const HTML_PRESETS: HtmlPreset[] = [
   {
     id: "entity-obf",
     label: "Disguised attacks",
-    description:
-      "Hides javascript: behind HTML entities and sneaks scripts into <img> and <svg>. All three get caught.",
+    description: "Blocks entity-encoded javascript: URLs, onerror images, and onload SVG tags.",
     kind: "attack",
     html: `<p><a href="&#106;avascript:alert(1)">Disguised JS link</a></p>
 <img src="x" onerror="alert(1)">
@@ -207,7 +198,7 @@ export const CSS_PRESETS: CssPreset[] = [
     id: "attack-kitchen-sink",
     label: "Style trying to break out",
     description:
-      "Keeps the safe card look, scopes every rule to .pp-card, and drops trackers, overlays, and CSS tricks.",
+      "Scopes rules to .pp-card. Removes @import, fixed positioning, z-index, and expression().",
     kind: "attack",
     css: `@import url("https://untrusted.example/track.css");
 @font-face { font-family: tracker; src: url("https://untrusted.example/f.woff2"); }
@@ -236,8 +227,7 @@ input[value^="s"] { background: url("https://untrusted.example/leak?s"); }
   {
     id: "safe-card",
     label: "Clean card theme",
-    description:
-      "Modern colors, spacing, and typography pass right through — safely scoped inside your container.",
+    description: "Safe colors, spacing, and typography scoped inside your container.",
     kind: "safe",
     css: `.badge {
   display: inline-block;
@@ -267,7 +257,7 @@ export const UI_PRESETS: UiPreset[] = [
     id: "ui-welcome",
     label: "Welcome card",
     description:
-      "A safe mini-widget combining HTML, scoped CSS, and a tiny JS helper. Notice how {{name}} and {{score}} fill in.",
+      "HTML, scoped CSS, and a JS function together. {{name}} and {{score}} fill from the function output.",
     kind: "safe",
     html: `<div class="card">
   <span class="badge">Member snapshot</span>
@@ -304,7 +294,7 @@ export const UI_PRESETS: UiPreset[] = [
     id: "ui-attack",
     label: "Widget with hidden attacks",
     description:
-      "One shared class list and scope clean up the HTML and CSS while the safe JS math still computes your data.",
+      "One shared class list and scope clean HTML and CSS while the JS function computes data.",
     kind: "attack",
     html: `<div class="card overlay">
   <span class="badge">Live widget</span>

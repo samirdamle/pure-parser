@@ -191,6 +191,21 @@ textarea,
   background: var(--surface-2);
 }
 
+.hero-points {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 16.5px;
+  max-width: 680px;
+}
+
+.hero-points li::marker {
+  color: var(--accent);
+}
+
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
