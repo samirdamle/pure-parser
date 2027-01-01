@@ -1,5 +1,11 @@
 import postcss, { type AtRule, type ChildNode, type Container, type Rule } from "postcss";
-import { PureParseError, type PureParseResult, runSafe } from "../errors";
+import {
+  PureParseError,
+  type PureParseErrorCode,
+  type PureParseResult,
+  runSafe,
+  type SourceLocation,
+} from "../errors";
 import {
   buildCssClassPredicate,
   type CssClassAllowlist,
@@ -337,6 +343,9 @@ export function parsePureCss(dirtyCss: string, options: PureCssOptions = {}): st
   }
   return report.css;
 }
+
+export type { PureParseErrorCode, PureParseResult, SourceLocation };
+export { PureParseError };
 
 export function safeParsePureCss(
   dirtyCss: string,

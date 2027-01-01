@@ -3,6 +3,26 @@
 All notable changes to `@samirdamle/pure-parser` are documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2027-01-01
+
+### Added
+- Non-throwing `PureParseResult<T>` helpers across all entry points: `safeParsePureFn`, `safeCompilePureFn`, `safeParsePureHtml`, `safeParsePureCss`, and `safeParsePureUi` (plus `pureParser.safe*` methods).
+- Named immutable policy presets and override helpers: `HTML_POLICY_PRESETS` (`strict`, `markdown`, `card`, `email`) + `createHtmlPolicy`, and `CSS_POLICY_PRESETS` (`strict`, `card`, `email`) + `createCssPolicy`.
+- Re-exported `PureParseError`, `PureParseErrorCode`, `PureParseResult`, and `SourceLocation` from `/fn`, `/html`, and `/css` subpath entry points (matching root class identity).
+- `npm run verify:pkg` (`publint && attw --pack . --profile node16`) wired into CI and `prepublishOnly`.
+- `.github/workflows/release.yml` for tag-triggered (`v*`) npm publishing with `--provenance --access public` on Node 24.
+- `.github/workflows/codeql.yml` for weekly and PR CodeQL `security-extended` scans.
+- `CODE_OF_CONDUCT.md`, `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md`, `examples/pure-parser-react-ssr.ts`, and `examples/pure-parser-edge-worker.ts`.
+- `tsconfig.site.json` (`npm run typecheck:site`) and `test/site-explain.test.ts`.
+
+### Changed
+- Redesigned the GitHub Pages demo (`site/`) with direct developer copy, `{ 👌 }` dark/bordered logo and matching inline SVG favicon, mobile-wrapping topbar nav, clean tab labels, solid primary active tab and `Quick start` buttons, grouped `Safe code:` / `Risky code:` examples, green `✓ Cleaned up` badges, plain-English removal notes, theme-synced preview iframes, muted stripped `<a>` styling, live *Use this in your app* code snippet, comparison table, and 3-step quick start.
+- Aligned `README.md` intro with the live demo headline and bullets.
+
+### Fixed
+- Fixed `package.json` `exports` to use separate `import` (`*.d.ts` + `*.js`) and `require` (`*.d.cts` + `*.cjs`) conditions across `.`, `/fn`, `/html`, and `/css` (eliminating `Masquerading as ESM` errors in `publint` and `attw`).
+- Fixed missing `favicon.ico` 404 console error on GitHub Pages.
+
 ## [0.4.2] - 2026-12-26
 
 ### Added

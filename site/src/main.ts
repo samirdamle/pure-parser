@@ -737,7 +737,7 @@ function render(): void {
         <a class="brand" href="#">
           <span class="brand-mark">{ 👌 }</span>
           <span>pure-parser</span>
-          <span class="version-pill mono">v0.4.2</span>
+          <span class="version-pill mono">v0.5.0</span>
         </a>
         <nav class="nav-actions" aria-label="Primary navigation">
           <a class="nav-link" href="#playground">Try it</a>

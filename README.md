@@ -37,10 +37,10 @@ npm install @samirdamle/pure-parser
 
 | Import Path | Main Exports | Runtime | Isolated Dependencies | CJS Size |
 |---|---|---|---|---|
-| `@samirdamle/pure-parser` | `pureParser`, `parsePureUi`, `inspectPureUi`, all helpers | Node 22+ (core `/fn` universal) | `acorn`, `htmlparser2`, `postcss`, `sanitize-html` | ~99 KB |
-| `@samirdamle/pure-parser/fn` | `parsePureFn`, `compilePureFn`, `inspectPureFn`, `createPureFnCache` | Node, Browser, Edge (no `unsafe-eval`) | `acorn` only | ~66 KB |
-| `@samirdamle/pure-parser/html` | `parsePureHtml`, `inspectPureHtml`, `PRESENTATION_TAGS` | Node / bundlers | `htmlparser2`, `sanitize-html` (no `acorn`/`postcss`) | ~11 KB |
-| `@samirdamle/pure-parser/css` | `parsePureCss`, `inspectPureCss`, `parsePureStyleSheet` | Node / Browser / bundlers | `postcss` only (no `acorn`/`sanitize-html`) | ~23 KB |
+| `@samirdamle/pure-parser` | `pureParser`, `parsePureUi`, `safeParsePureUi`, `inspectPureUi`, all helpers | Node 22+ (core `/fn` universal) | `acorn`, `htmlparser2`, `postcss`, `sanitize-html` | ~105 KB |
+| `@samirdamle/pure-parser/fn` | `parsePureFn`, `safeParsePureFn`, `compilePureFn`, `safeCompilePureFn`, `inspectPureFn`, `createPureFnCache`, `PureParseError` | Node, Browser, Edge (no `unsafe-eval`) | `acorn` only | ~69 KB |
+| `@samirdamle/pure-parser/html` | `parsePureHtml`, `safeParsePureHtml`, `inspectPureHtml`, `HTML_POLICY_PRESETS`, `createHtmlPolicy`, `PureParseError` | Node / bundlers | `htmlparser2`, `sanitize-html` (no `acorn`/`postcss`) | ~13 KB |
+| `@samirdamle/pure-parser/css` | `parsePureCss`, `safeParsePureCss`, `inspectPureCss`, `parsePureStyleSheet`, `CSS_POLICY_PRESETS`, `createCssPolicy`, `PureParseError` | Node / Browser / bundlers | `postcss` only (no `acorn`/`sanitize-html`) | ~24 KB |
 
 ## Usage
 
@@ -181,11 +181,41 @@ const ui = parsePureUi<(price: number) => number>(
 const report = inspectPureUi({ html: `<p>Hi</p>`, css: `.card { color: red; }` });
 ```
 
-See [examples/pure-parser-llm-guardrail.ts](./examples/pure-parser-llm-guardrail.ts) for a complete LLM guardrail pipeline combining `compilePureFn`, `createPureFnCache`, runtime input/output validation (`validateArgs`/`validateResult`), and `inspectPureUi`.
+See [examples/pure-parser-llm-guardrail.ts](./examples/pure-parser-llm-guardrail.ts) for an LLM guardrail pipeline, [examples/pure-parser-react-ssr.ts](./examples/pure-parser-react-ssr.ts) for React/Next.js SSR cards, and [examples/pure-parser-edge-worker.ts](./examples/pure-parser-edge-worker.ts) for Edge/Cloudflare Workers.
+
+### Non-Throwing Helpers (`safeParsePure*`)
+
+Every parser exposes a non-throwing variant returning `PureParseResult<T>` (`{ ok: true; value: T } | { ok: false; error: PureParseError }`):
+
+```ts
+import { safeParsePureFn } from "@samirdamle/pure-parser/fn";
+
+const res = safeParsePureFn<(x: number) => number>(`(x) => x * 2`);
+if (res.ok) {
+  res.value(21); // 42
+} else {
+  console.error(res.error.code, res.error.message);
+}
+```
+
+### Named Policy Presets
+
+Use ready-made immutable presets instead of hand-writing allowlists:
+
+```ts
+import { createHtmlPolicy, HTML_POLICY_PRESETS, parsePureHtml } from "@samirdamle/pure-parser/html";
+import { CSS_POLICY_PRESETS, createCssPolicy, parsePureCss } from "@samirdamle/pure-parser/css";
+
+const md = parsePureHtml(`<a href="https://example.com">Docs</a>`, HTML_POLICY_PRESETS.markdown);
+const cardHtml = parsePureHtml(`<div class="card fixed inset-0">Hi</div>`, createHtmlPolicy("card", { strict: false }));
+const cardCss = parsePureCss(`.card { padding: 16px; position: fixed; }`, createCssPolicy("card", { scope: ".widget" }));
+```
+
+HTML presets: `strict`, `markdown`, `card`, `email`. CSS presets: `strict`, `card`, `email`.
 
 ## Error Handling
 
-All validation, policy, syntax, and limit failures throw `PureParseError` with:
+All validation, policy, syntax, and limit failures throw `PureParseError` (exported from the root package and all `/fn`, `/html`, and `/css` subpaths) with:
 - `code`: structured `PureParseErrorCode` (`INVALID_INPUT`, `INPUT_TOO_LARGE`, `SYNTAX_ERROR`, `DISALLOWED_SYNTAX`, `DISALLOWED_IDENTIFIER`, `DISALLOWED_PROPERTY`, `DISALLOWED_CALL`, `DISALLOWED_GLOBAL`, `RESOURCE_LIMIT`, `VALIDATION_ERROR`, `UNSAFE_CONFIG`, `UNSAFE_HTML`, `UNSAFE_CSS`)
 - `loc`: optional `{ line, column }` for JS syntax and validation errors
 

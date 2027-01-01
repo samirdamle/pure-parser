@@ -1,5 +1,11 @@
 import { type Node, type Program, parse } from "acorn";
-import { PureParseError, type PureParseResult, runSafe } from "../errors";
+import {
+  PureParseError,
+  type PureParseErrorCode,
+  type PureParseResult,
+  runSafe,
+  type SourceLocation,
+} from "../errors";
 import { isPureClosure, type Scope } from "./builtins";
 import { buildCacheKey, createPureFnCache, type LruAstCache } from "./cache";
 import { createClosure, invokeClosure } from "./eval";
@@ -205,6 +211,9 @@ export function safeCompilePureFn<T extends (...args: never[]) => unknown>(
 ): PureParseResult<CompiledPureFn<T>> {
   return runSafe(() => compilePureFn<T>(code, options));
 }
+
+export type { PureParseErrorCode, PureParseResult, SourceLocation };
+export { PureParseError };
 
 export function safeParsePureFn<T extends (...args: never[]) => unknown>(
   code: string,

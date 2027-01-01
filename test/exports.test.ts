@@ -28,6 +28,18 @@ describe("built package exports (ESM and CJS)", () => {
     expect(typeof root.parsePureUi).toBe("function");
     expect(typeof root.inspectPureUi).toBe("function");
     expect(typeof root.PureParseError).toBe("function");
+    expect(fnMod.PureParseError).toBe(root.PureParseError);
+    expect(htmlMod.PureParseError).toBe(root.PureParseError);
+    expect(cssMod.PureParseError).toBe(root.PureParseError);
+    expect(typeof fnMod.safeParsePureFn).toBe("function");
+    expect(typeof fnMod.safeCompilePureFn).toBe("function");
+    expect(typeof htmlMod.safeParsePureHtml).toBe("function");
+    expect(typeof cssMod.safeParsePureCss).toBe("function");
+    expect(typeof root.safeParsePureUi).toBe("function");
+    expect(typeof htmlMod.HTML_POLICY_PRESETS).toBe("object");
+    expect(typeof htmlMod.createHtmlPolicy).toBe("function");
+    expect(typeof cssMod.CSS_POLICY_PRESETS).toBe("object");
+    expect(typeof cssMod.createCssPolicy).toBe("function");
 
     const parseFn = fnMod.parsePureFn as <T>(code: string) => T;
     const parseHtml = htmlMod.parsePureHtml as (html: string) => string;
