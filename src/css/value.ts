@@ -33,6 +33,13 @@ function validateUrlCall(rawArgs: string, policy: ResolvedCssPolicy): string | n
   if (badScheme) {
     return `disallowed URL scheme '${badScheme}'`;
   }
+  if (policy.hostCheck) {
+    const normalized = decodeCssEscapes(unquoted).replace(/[\u0000-\u0020\u007f]+/g, "");
+    const badHost = policy.hostCheck(normalized);
+    if (badHost) {
+      return `disallowed URL host '${badHost}'`;
+    }
+  }
   return null;
 }
 

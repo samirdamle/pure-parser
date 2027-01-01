@@ -144,6 +144,45 @@ describe("pureParseHtml and pureInspectHtml", () => {
     expect(report.html).toBe(`<div>x</div>`);
   });
 
+  it("enforces allowedHosts for HTML links with exact and wildcard subdomains", () => {
+    expect(() => pureParseHtml(`<p>ok</p>`, { allowedHosts: ["*"] })).toThrow(
+      expect.objectContaining({ code: "UNSAFE_CONFIG" }),
+    );
+    expect(() => pureParseHtml(`<p>ok</p>`, { allowedHosts: ["https://example.com"] })).toThrow(
+      expect.objectContaining({ code: "UNSAFE_CONFIG" }),
+    );
+
+    const input = [
+      `<a href="https://EXAMPLE.com/docs">exact</a>`,
+      `<a href="https://cdn.example.com/a">sub</a>`,
+      `<a href="https://evilexample.com/a">spoof</a>`,
+      `<a href="https://example.com@evil.com/a">userinfo</a>`,
+      `<a href="/local">rel</a>`,
+      `<a href="mailto:hi@example.com">mail</a>`,
+    ].join(" ");
+    const report = pureInspectHtml(input, {
+      allowLinks: true,
+      allowedHosts: ["example.com", "*.example.com"],
+    });
+    expect(report.html).toContain(`href="https://EXAMPLE.com/docs"`);
+    expect(report.html).toContain(`href="https://cdn.example.com/a"`);
+    expect(report.html).toContain(`href="/local"`);
+    expect(report.html).toContain(`href="mailto:hi@example.com"`);
+    expect(report.html).not.toContain("evilexample.com");
+    expect(report.html).not.toContain("evil.com");
+    expect(report.removedSchemes).toContain("host:evilexample.com");
+    expect(report.removedSchemes).toContain("host:evil.com");
+    expect(report.changed).toBe(true);
+
+    expect(() =>
+      pureParseHtml(`<a href="https://example.com">root</a>`, {
+        allowLinks: true,
+        allowedHosts: ["*.example.com"],
+        strict: true,
+      }),
+    ).toThrow(expect.objectContaining({ code: "UNSAFE_HTML" }));
+  });
+
   it("exposes PureParseError cleanly", () => {
     const err = new PureParseError("boom", "UNSAFE_HTML", { line: 1, column: 2 });
     expect(err.name).toBe("PureParseError");
