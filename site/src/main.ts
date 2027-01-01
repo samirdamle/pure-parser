@@ -327,8 +327,8 @@ function renderHtmlOutput(): string {
       : `<span class="badge ok">✓ Already clean</span>`;
 
     return `
-      <div class="pane-header">
-        <span class="pane-title">Live preview (isolated box)</span>
+      <div class="pane-header inline-badge">
+        <span class="pane-title">Live preview</span>
         ${badge}
       </div>
       <iframe class="preview-frame" title="Sanitized HTML preview" sandbox="" srcdoc="${escapeHtml(buildIframeDoc(clean, "", state.theme))}"></iframe>
@@ -376,8 +376,8 @@ function renderCssOutput(): string {
     const previewHtml = `<div class="${escapeHtml(scopeClass)}"><div class="card"><span class="badge">Scoped style</span><h3 class="title">Your card stays contained</h3><p class="body muted">The rest of your app is completely untouched.</p></div></div>`;
 
     return `
-      <div class="pane-header">
-        <span class="pane-title">Live preview (isolated box)</span>
+      <div class="pane-header inline-badge">
+        <span class="pane-title">Live preview</span>
         ${badge}
       </div>
       <iframe class="preview-frame" title="Sanitized CSS preview" sandbox="" srcdoc="${escapeHtml(buildIframeDoc(previewHtml, clean, state.theme))}"></iframe>
@@ -435,8 +435,8 @@ function renderUiOutput(): string {
       : `<span class="badge ok">✓ All three safe</span>`;
 
     return `
-      <div class="pane-header">
-        <span class="pane-title">Live widget preview</span>
+      <div class="pane-header inline-badge">
+        <span class="pane-title">Live preview</span>
         ${badge}
       </div>
       <iframe class="preview-frame preview-tall" title="Combined safe UI preview" sandbox="" srcdoc="${escapeHtml(buildIframeDoc(wrapped, ui.css ?? "", state.theme))}"></iframe>
@@ -560,15 +560,14 @@ function renderPresets(): string {
 
   return `
     <div class="presets-groups">
-      <span class="presets-title">Examples:</span>
       ${
-        safeItems.length
-          ? `<div class="preset-group"><span class="presets-label">Safe code:</span>${renderGroup(safeItems)}</div>`
+        riskyItems.length
+          ? `<div class="preset-group"><span class="presets-title">Risky code examples:</span>${renderGroup(riskyItems)}</div>`
           : ""
       }
       ${
-        riskyItems.length
-          ? `<div class="preset-group"><span class="presets-label">Risky code:</span>${renderGroup(riskyItems)}</div>`
+        safeItems.length
+          ? `<div class="preset-group"><span class="presets-title">Safe code examples:</span>${renderGroup(safeItems)}</div>`
           : ""
       }
     </div>
@@ -740,7 +739,6 @@ function render(): void {
           <span class="version-pill mono">v0.5.0</span>
         </a>
         <nav class="nav-actions" aria-label="Primary navigation">
-          <a class="nav-link" href="#playground">Try it</a>
           <a class="nav-link" href="#why">Why use it</a>
           <a class="nav-link" href="#quickstart">Quick start</a>
           <a class="nav-link" href="https://github.com/samirdamle/pure-parser#readme" target="_blank" rel="noreferrer">Docs</a>
@@ -763,21 +761,6 @@ function render(): void {
             ${renderCopyBtn("install-cmd")}
           </div>
           <a class="secondary-cta" href="#quickstart">Quick start</a>
-        </div>
-      </section>
-
-      <section class="use-cases" aria-label="Use cases">
-        <div class="use-case">
-          <h3>Run user formulas</h3>
-          <p>Execute pricing rules and filters without <code>eval</code> or <code>new Function</code>.</p>
-        </div>
-        <div class="use-case">
-          <h3>Parse AI-generated UI</h3>
-          <p>Keep clean markup and links. Strip scripts, handlers, and unsafe URLs.</p>
-        </div>
-        <div class="use-case">
-          <h3>Style user templates</h3>
-          <p>Scope pasted CSS to one container. Block <code>@import</code> and fixed overlays.</p>
         </div>
       </section>
 
