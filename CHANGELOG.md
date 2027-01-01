@@ -5,8 +5,15 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## [0.5.0] - 2027-01-01
 
+### Breaking Changes
+- Renamed all API functions to match the **Pure Parse** library name:
+  - `parsePureFn` → `pureParseFn`, `parsePureHtml` → `pureParseHtml`, `parsePureCss` → `pureParseCss`, `parsePureUi` → `pureParseUi`, `parsePureStyleSheet` → `pureParseStyleSheet`
+  - `inspectPureFn` → `pureInspectFn`, `inspectPureHtml` → `pureInspectHtml`, `inspectPureCss` → `pureInspectCss`, `inspectPureUi` → `pureInspectUi`
+  - `compilePureFn` → `pureCompileFn`
+  - `safeParsePure*` → `safePureParse*`, `safeCompilePureFn` → `safePureCompileFn`
+
 ### Added
-- Non-throwing `PureParseResult<T>` helpers across all entry points: `safeParsePureFn`, `safeCompilePureFn`, `safeParsePureHtml`, `safeParsePureCss`, and `safeParsePureUi` (plus `pureParser.safe*` methods).
+- Non-throwing `PureParseResult<T>` helpers across all entry points: `safePureParseFn`, `safePureCompileFn`, `safePureParseHtml`, `safePureParseCss`, and `safePureParseUi` (plus `pureParser.safe*` methods).
 - Named immutable policy presets and override helpers: `HTML_POLICY_PRESETS` (`strict`, `markdown`, `card`, `email`) + `createHtmlPolicy`, and `CSS_POLICY_PRESETS` (`strict`, `card`, `email`) + `createCssPolicy`.
 - Re-exported `PureParseError`, `PureParseErrorCode`, `PureParseResult`, and `SourceLocation` from `/fn`, `/html`, and `/css` subpath entry points (matching root class identity).
 - `npm run verify:pkg` (`publint && attw --pack . --profile node16`) wired into CI and `prepublishOnly`.

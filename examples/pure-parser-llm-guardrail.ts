@@ -1,9 +1,9 @@
 import {
-  compilePureFn,
   createPureFnCache,
-  inspectPureUi,
   PureParseError,
-  parsePureUi,
+  pureCompileFn,
+  pureInspectUi,
+  pureParseUi,
 } from "@samirdamle/pure-parser";
 
 // Minimal Standard Schema / Zod-compatible validator interface (zero runtime deps)
@@ -40,7 +40,7 @@ const totalSchema: SchemaLike<number> = {
 const cache = createPureFnCache({ maxEntries: 128 });
 
 function compileLlmOrderFormula(untrustedCode: string) {
-  const { fn, report } = compilePureFn<
+  const { fn, report } = pureCompileFn<
     (order: { discount: number; items: Array<{ price: number; active: boolean }> }) => number
   >(untrustedCode, {
     cache,
@@ -81,8 +81,8 @@ const llmCard = {
 };
 
 const uiPolicy = { allowClasses: ["card", "title"], scope: ".llm-slot" } as const;
-const inspection = inspectPureUi(llmCard, uiPolicy);
+const inspection = pureInspectUi(llmCard, uiPolicy);
 if (!inspection.changed) {
-  const verified = parsePureUi<(order: { items: unknown[] }) => number>(llmCard, uiPolicy);
+  const verified = pureParseUi<(order: { items: unknown[] }) => number>(llmCard, uiPolicy);
   void verified;
 }

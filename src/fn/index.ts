@@ -178,7 +178,7 @@ function buildExecutable<T extends (...args: never[]) => unknown>(
   return compiled as unknown as T;
 }
 
-export function inspectPureFn(
+export function pureInspectFn(
   code: string,
   options: Pick<PureFnOptions, "limits" | "allowRandom" | "cache"> = {},
 ): PureFnReport {
@@ -186,7 +186,7 @@ export function inspectPureFn(
   return toFnReport(stats!);
 }
 
-export function compilePureFn<T extends (...args: never[]) => unknown>(
+export function pureCompileFn<T extends (...args: never[]) => unknown>(
   code: string,
   options: PureFnOptions<Parameters<T>, ReturnType<T>> = {},
 ): CompiledPureFn<T> {
@@ -197,7 +197,7 @@ export function compilePureFn<T extends (...args: never[]) => unknown>(
   };
 }
 
-export function parsePureFn<T extends (...args: never[]) => unknown>(
+export function pureParseFn<T extends (...args: never[]) => unknown>(
   code: string,
   options: PureFnOptions<Parameters<T>, ReturnType<T>> = {},
 ): T {
@@ -205,19 +205,19 @@ export function parsePureFn<T extends (...args: never[]) => unknown>(
   return buildExecutable<T>(arrowNode, limits, allowRandom, options);
 }
 
-export function safeCompilePureFn<T extends (...args: never[]) => unknown>(
+export function safePureCompileFn<T extends (...args: never[]) => unknown>(
   code: string,
   options: PureFnOptions<Parameters<T>, ReturnType<T>> = {},
 ): PureParseResult<CompiledPureFn<T>> {
-  return runSafe(() => compilePureFn<T>(code, options));
+  return runSafe(() => pureCompileFn<T>(code, options));
 }
 
 export type { PureParseErrorCode, PureParseResult, SourceLocation };
 export { PureParseError };
 
-export function safeParsePureFn<T extends (...args: never[]) => unknown>(
+export function safePureParseFn<T extends (...args: never[]) => unknown>(
   code: string,
   options: PureFnOptions<Parameters<T>, ReturnType<T>> = {},
 ): PureParseResult<T> {
-  return runSafe(() => parsePureFn<T>(code, options));
+  return runSafe(() => pureParseFn<T>(code, options));
 }

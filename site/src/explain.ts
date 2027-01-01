@@ -287,9 +287,9 @@ export function buildCodeSnippet(s: SnippetState): string {
     } catch {
       spreadArgs = "...args";
     }
-    return `import { parsePureFn } from "@samirdamle/pure-parser/fn";
+    return `import { pureParseFn } from "@samirdamle/pure-parser/fn";
 
-const fn = parsePureFn(${quoteTemplate(s.fn.code.trim())}${optArg});
+const fn = pureParseFn(${quoteTemplate(s.fn.code.trim())}${optArg});
 const result = fn(${spreadArgs});
 console.log(result);`;
   }
@@ -302,9 +302,9 @@ console.log(result);`;
     if (s.html.allowProtocolRelative) opts.push("  allowProtocolRelative: true,");
     if (s.html.strict) opts.push("  strict: true,");
     const optArg = opts.length ? `,\n{\n${opts.join("\n")}\n}` : "";
-    return `import { parsePureHtml } from "@samirdamle/pure-parser/html";
+    return `import { pureParseHtml } from "@samirdamle/pure-parser/html";
 
-const safeHtml = parsePureHtml(${quoteTemplate(s.html.input.trim())}${optArg});
+const safeHtml = pureParseHtml(${quoteTemplate(s.html.input.trim())}${optArg});
 console.log(safeHtml);`;
   }
 
@@ -317,9 +317,9 @@ console.log(safeHtml);`;
     if (s.css.allowCustomProperties) opts.push("  allowCustomProperties: true,");
     if (s.css.strict) opts.push("  strict: true,");
     const optArg = opts.length ? `,\n{\n${opts.join("\n")}\n}` : "";
-    return `import { parsePureCss } from "@samirdamle/pure-parser/css";
+    return `import { pureParseCss } from "@samirdamle/pure-parser/css";
 
-const safeCss = parsePureCss(${quoteTemplate(s.css.input.trim())}${optArg});
+const safeCss = pureParseCss(${quoteTemplate(s.css.input.trim())}${optArg});
 console.log(safeCss);`;
   }
 
@@ -328,9 +328,9 @@ console.log(safeCss);`;
   if (classes.length) opts.push(`  allowClasses: ${JSON.stringify(classes)},`);
   if (s.ui.scope.trim()) opts.push(`  scope: ${JSON.stringify(s.ui.scope.trim())},`);
   const optArg = opts.length ? `,\n  {\n${opts.map((o) => `  ${o}`).join("\n")}\n  }` : "";
-  return `import { parsePureUi } from "@samirdamle/pure-parser";
+  return `import { pureParseUi } from "@samirdamle/pure-parser";
 
-const { html, css, fn } = parsePureUi(
+const { html, css, fn } = pureParseUi(
   {
     html: ${quoteTemplate(s.ui.html.trim())},
     css: ${quoteTemplate(s.ui.css.trim())},

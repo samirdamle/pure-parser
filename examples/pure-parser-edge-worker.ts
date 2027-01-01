@@ -2,7 +2,7 @@
  * Example: Edge runtime / Cloudflare Worker formula evaluator using
  * `@samirdamle/pure-parser/fn` (zero eval, zero unsafe-eval, zero Node APIs).
  */
-import { compilePureFn, createPureFnCache, PureParseError } from "@samirdamle/pure-parser/fn";
+import { createPureFnCache, PureParseError, pureCompileFn } from "@samirdamle/pure-parser/fn";
 
 const cache = createPureFnCache({ maxEntries: 256 });
 
@@ -19,7 +19,7 @@ export async function handleFormulaRequest(request: Request): Promise<Response> 
   }
 
   try {
-    const compiled = compilePureFn<(...args: unknown[]) => unknown>(body.code, {
+    const compiled = pureCompileFn<(...args: unknown[]) => unknown>(body.code, {
       cache,
       limits: {
         maxCodeLength: 2_000,

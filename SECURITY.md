@@ -27,8 +27,8 @@ In scope:
 - Escaping the pure AST interpreter to access host globals, prototypes, `eval`, or `Function`
 - Mutating caller inputs or host prototypes from parsed functions
 - Bypassing resource limits (`maxSteps`, `maxAstDepth`, `maxArrayLength`, `maxStringLength`, `maxObjectKeys`)
-- XSS, unsafe URL scheme, protocol-relative URL, or `class`-filter bypasses in `parsePureHtml` / `inspectPureHtml`
-- CSS exfiltration (`@import`, `@font-face`, attribute selectors, `url()`), CSS escape obfuscation, UI-redressing property leaks, or `scope` escapes in `parsePureCss` / `inspectPureCss`
+- XSS, unsafe URL scheme, protocol-relative URL, or `class`-filter bypasses in `pureParseHtml` / `pureInspectHtml`
+- CSS exfiltration (`@import`, `@font-face`, attribute selectors, `url()`), CSS escape obfuscation, UI-redressing property leaks, or `scope` escapes in `pureParseCss` / `pureInspectCss`
 
 Out of scope:
 - Host JS engine timing side channels

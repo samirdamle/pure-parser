@@ -27,7 +27,7 @@ body:
     attributes:
       label: Minimal reproduction
       placeholder: |
-        import { parsePureFn } from "@samirdamle/pure-parser/fn";
+        import { pureParseFn } from "@samirdamle/pure-parser/fn";
         ...
     validations:
       required: true
