@@ -1,4 +1,5 @@
 import { PureParseError } from "../errors";
+import type { HostCheckFn } from "../url-hosts";
 
 export type PureCssAtRule = "media" | "supports" | "container" | "keyframes";
 
@@ -331,6 +332,7 @@ export interface ResolvedCssPolicy {
   scope: string | null;
   allowUrls: boolean;
   allowedSchemes: ReadonlySet<string>;
+  hostCheck: HostCheckFn | null;
   allowProtocolRelative: boolean;
   allowImportant: boolean;
   allowAttributeSelectors: boolean;
