@@ -188,8 +188,12 @@ describe("pureParseCss red-team security suite", () => {
     expect(report.css).toContain("cdn.example.com/a.png");
     expect(report.css).toContain("//cdn.example.com/b.png");
     expect(report.css).not.toContain("evil.com");
-    expect(report.removedValues.some((v) => v.reason.includes("tracker.evil.com"))).toBe(true);
-    expect(report.removedValues.some((v) => v.reason.includes("invalid-host"))).toBe(true);
+    expect(
+      report.removedValues.some((v) => v.reason === "disallowed URL host 'tracker.evil.com'"),
+    ).toBe(true);
+    expect(
+      report.removedValues.some((v) => v.reason === "disallowed URL host 'invalid-host'"),
+    ).toBe(true);
 
     expect(() =>
       pureParseCss(`.bad { background: url("https://evil.com/p.png"); }`, {
