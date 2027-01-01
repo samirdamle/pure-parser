@@ -349,5 +349,45 @@ describe("buildCodeSnippet", () => {
     expect(ui).toContain('import { pureParseUi } from "@samirdamle/pure-parser";');
     expect(ui).toContain('allowClasses: ["card","badge"],');
     expect(ui).toContain('scope: ".pp-demo",');
+
+    const fnWithLimit = buildCodeSnippet(
+      makeSnippetState({
+        tab: "fn",
+        fn: { code: "(x) => x", args: "[1]", allowRandom: false, maxCodeLength: "500" },
+      }),
+    );
+    expect(fnWithLimit).toContain("limits: { maxCodeLength: 500 },");
+
+    const htmlWithLimit = buildCodeSnippet(
+      makeSnippetState({
+        tab: "html",
+        html: {
+          input: "<p>Hi</p>",
+          allowLinks: false,
+          allowClasses: "",
+          allowProtocolRelative: false,
+          strict: false,
+          maxLength: "1024",
+        },
+      }),
+    );
+    expect(htmlWithLimit).toContain("maxLength: 1024,");
+
+    const cssWithLimit = buildCodeSnippet(
+      makeSnippetState({
+        tab: "css",
+        css: {
+          input: ".a { color: red; }",
+          scope: "",
+          allowUrls: false,
+          allowImportant: false,
+          allowCustomProperties: false,
+          allowMedia: false,
+          strict: false,
+          maxCodeLength: "2048",
+        },
+      }),
+    );
+    expect(cssWithLimit).toContain("limits: { maxCodeLength: 2048 },");
   });
 });
