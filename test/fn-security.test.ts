@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { PureParseError, pureParseFn } from "../src";
+import { createPureFnCache, PureParseError, pureParseFn } from "../src";
 
 describe("pureParseFn red-team security suite", () => {
   it("blocks v0.1.0 exploit: shadowing Math to achieve arbitrary code execution", () => {
@@ -199,5 +199,46 @@ describe("pureParseFn red-team security suite", () => {
     const input = { a: 1, nested: { b: 2 } };
     const result = fn(input);
     expect(result).toBe(1);
+  });
+
+  it("enforces allowedNamespaces with cache isolation and allowNonFinite guard", () => {
+    expect(() => pureParseFn(`() => 1`, { allowedNamespaces: ["Date"] })).toThrow(
+      expect.objectContaining({ code: "UNSAFE_CONFIG" }),
+    );
+
+    const mathOnly = pureParseFn<(x: number) => number>(`(x) => Math.round(x * Math.PI)`, {
+      allowedNamespaces: ["Math"],
+    });
+    expect(mathOnly(1)).toBe(3);
+
+    expect(() => pureParseFn(`() => JSON.parse("{}")`, { allowedNamespaces: ["Math"] })).toThrow(
+      expect.objectContaining({ code: "DISALLOWED_GLOBAL" }),
+    );
+    expect(() => pureParseFn(`() => Number("1")`, { allowedNamespaces: ["Math"] })).toThrow(
+      expect.objectContaining({ code: "DISALLOWED_GLOBAL" }),
+    );
+    expect(() =>
+      pureParseFn(`() => Number.MAX_SAFE_INTEGER`, { allowedNamespaces: ["Math"] }),
+    ).toThrow(expect.objectContaining({ code: "DISALLOWED_GLOBAL" }));
+    expect(() => pureParseFn(`() => Math.abs(-1)`, { allowedNamespaces: [] })).toThrow(
+      expect.objectContaining({ code: "DISALLOWED_GLOBAL" }),
+    );
+
+    const cache = createPureFnCache();
+    expect(
+      pureParseFn<() => number>(`() => Math.abs(-2)`, { allowedNamespaces: ["Math"], cache })(),
+    ).toBe(2);
+    expect(() => pureParseFn(`() => Math.abs(-2)`, { allowedNamespaces: [], cache })).toThrow(
+      expect.objectContaining({ code: "DISALLOWED_GLOBAL" }),
+    );
+
+    const div = pureParseFn<(a: number, b: number) => number>(`(a, b) => a / b`);
+    expect(() => div(1, 0)).toThrow(expect.objectContaining({ code: "VALIDATION_ERROR" }));
+    const nested = pureParseFn<() => { items: number[] }>(`() => ({ items: [0 / 0] })`);
+    expect(() => nested()).toThrow(expect.objectContaining({ code: "VALIDATION_ERROR" }));
+    const allowed = pureParseFn<(a: number, b: number) => number>(`(a, b) => a / b`, {
+      allowNonFinite: true,
+    });
+    expect(allowed(1, 0)).toBe(Number.POSITIVE_INFINITY);
   });
 });

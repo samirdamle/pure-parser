@@ -95,6 +95,8 @@ compiled.report.params; // ["x"]
 |---|---|---|
 | `limits` | See below | Override DoS resource budgets |
 | `allowRandom` | `false` | Permit non-deterministic `Math.random()` |
+| `allowedNamespaces` | `undefined` (all) | Restrict static namespaces (e.g. `["Math"]`) |
+| `allowNonFinite` | `false` | Permit `NaN`, `Infinity`, or `-Infinity` in returned values |
 | `cache` | `undefined` | Optional bounded LRU cache (`createPureFnCache`) for parsed ASTs |
 | `validateArgs` | `undefined` | Runtime validator hook for cloned input arguments |
 | `validateResult` | `undefined` | Runtime validator hook for the isolated return value |

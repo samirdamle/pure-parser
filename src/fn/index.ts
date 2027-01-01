@@ -6,7 +6,7 @@ import {
   runSafe,
   type SourceLocation,
 } from "../errors";
-import { isPureClosure, type Scope } from "./builtins";
+import { isPureClosure, type Scope, STATIC_NAMESPACES } from "./builtins";
 import { buildCacheKey, createPureFnCache, type LruAstCache } from "./cache";
 import { createClosure, invokeClosure } from "./eval";
 import { clonePureData, ExecutionBudget, type PureFnLimits, resolveLimits } from "./limits";
@@ -17,6 +17,10 @@ export interface PureFnOptions<Args extends unknown[] = unknown[], Result = unkn
   limits?: Partial<PureFnLimits>;
   /** Allow non-deterministic Math.random() calls (default: false) */
   allowRandom?: boolean;
+  /** Restrict accessible static namespaces to a subset of built-in namespaces */
+  allowedNamespaces?: readonly string[];
+  /** Allow NaN, Infinity, or -Infinity numbers in the returned value (default: false) */
+  allowNonFinite?: boolean;
   /** Optional bounded LRU cache for parsed & validated ASTs */
   cache?: LruAstCache;
   /** Optional runtime validator for cloned arguments */
@@ -45,9 +49,56 @@ export { createPureFnCache, DEFAULT_PURE_FN_LIMITS };
 
 import { DEFAULT_PURE_FN_LIMITS } from "./limits";
 
+function resolveAllowedNamespaces(
+  namespaces: readonly string[] | undefined,
+): ReadonlySet<string> | undefined {
+  if (namespaces === undefined) {
+    return undefined;
+  }
+  const set = new Set<string>();
+  for (const ns of namespaces) {
+    if (typeof ns !== "string" || !STATIC_NAMESPACES.has(ns)) {
+      throw new PureParseError(
+        `Unknown namespace '${String(ns)}' in allowedNamespaces`,
+        "UNSAFE_CONFIG",
+      );
+    }
+    set.add(ns);
+  }
+  return set;
+}
+
+function assertFiniteNumbers(value: unknown): void {
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) {
+      throw new PureParseError(
+        `Non-finite numeric result '${value}' is blocked. Set allowNonFinite: true to opt in`,
+        "VALIDATION_ERROR",
+      );
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      assertFiniteNumbers(item);
+    }
+    return;
+  }
+  if (value !== null && typeof value === "object") {
+    for (const propValue of Object.values(value)) {
+      assertFiniteNumbers(propValue);
+    }
+  }
+}
+
 function parseAndValidate(
   code: string,
-  options: { limits?: Partial<PureFnLimits>; allowRandom?: boolean; cache?: LruAstCache },
+  options: {
+    limits?: Partial<PureFnLimits>;
+    allowRandom?: boolean;
+    allowedNamespaces?: readonly string[];
+    cache?: LruAstCache;
+  },
   collectStats: boolean,
 ) {
   if (typeof code !== "string") {
@@ -56,6 +107,7 @@ function parseAndValidate(
 
   const limits = resolveLimits(options.limits);
   const allowRandom = Boolean(options.allowRandom);
+  const allowedNamespaces = resolveAllowedNamespaces(options.allowedNamespaces);
 
   if (code.length > limits.maxCodeLength) {
     throw new PureParseError(
@@ -70,7 +122,7 @@ function parseAndValidate(
   }
 
   const cacheKey = options.cache
-    ? buildCacheKey(trimmed, limits, allowRandom, collectStats)
+    ? buildCacheKey(trimmed, limits, allowRandom, collectStats, allowedNamespaces)
     : undefined;
   if (cacheKey && options.cache) {
     const cached = options.cache.get(cacheKey);
@@ -112,7 +164,7 @@ function parseAndValidate(
   validateArrowFunction(
     arrowNode,
     rootScopes,
-    { limits, allowRandom, stats, nodeCounter: { count: 0 } },
+    { limits, allowRandom, allowedNamespaces, stats, nodeCounter: { count: 0 } },
     0,
   );
 
@@ -167,6 +219,9 @@ function buildExecutable<T extends (...args: never[]) => unknown>(
     }
 
     const isolatedResult = clonePureData(result, limits);
+    if (!options.allowNonFinite) {
+      assertFiniteNumbers(isolatedResult);
+    }
     if (!options.validateResult) {
       return isolatedResult;
     }
@@ -186,7 +241,7 @@ function buildExecutable<T extends (...args: never[]) => unknown>(
 
 export function pureInspectFn(
   code: string,
-  options: Pick<PureFnOptions, "limits" | "allowRandom" | "cache"> = {},
+  options: Pick<PureFnOptions, "limits" | "allowRandom" | "allowedNamespaces" | "cache"> = {},
 ): PureFnReport {
   const { stats } = parseAndValidate(code, options, true);
   return toFnReport(stats!);
