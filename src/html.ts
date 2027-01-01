@@ -11,6 +11,15 @@ import {
 export type ClassAllowlist =
   boolean | readonly string[] | RegExp | ((className: string, tag: string) => boolean);
 
+export interface PureHtmlLimits {
+  /** Maximum input HTML length in UTF-16 code units (default: 200_000) */
+  maxCodeLength: number;
+}
+
+export const DEFAULT_PURE_HTML_LIMITS: Readonly<PureHtmlLimits> = Object.freeze({
+  maxCodeLength: 200_000,
+});
+
 export interface PureHtmlOptions {
   /** Override the default list of safe presentation tags */
   allowedTags?: string[];
@@ -24,8 +33,8 @@ export interface PureHtmlOptions {
   allowProtocolRelative?: boolean;
   /** Explicitly opt in to inherently unsafe tags in allowedTags (default: false) */
   allowUnsafeTags?: boolean;
-  /** Maximum input HTML length in UTF-16 code units (default: 200_000) */
-  maxLength?: number;
+  /** Resource limits for HTML sanitization */
+  limits?: Partial<PureHtmlLimits>;
   /** Throw PureParseError if disallowed tags, attributes, or URL schemes are found (default: false) */
   strict?: boolean;
 }
@@ -102,8 +111,21 @@ const URL_ATTRIBUTES: ReadonlySet<string> = new Set([
 ]);
 
 const DEFAULT_ALLOWED_SCHEMES = ["https", "mailto"];
-const DEFAULT_MAX_HTML_LENGTH = 200_000;
 const LINK_REL = "noopener noreferrer nofollow";
+
+function resolveHtmlLimits(partial?: Partial<PureHtmlLimits>): PureHtmlLimits {
+  const limits: PureHtmlLimits = {
+    maxCodeLength: partial?.maxCodeLength ?? DEFAULT_PURE_HTML_LIMITS.maxCodeLength,
+  };
+
+  for (const [name, value] of Object.entries(limits)) {
+    if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
+      throw new PureParseError(`Limit '${name}' must be a positive integer`, "UNSAFE_CONFIG");
+    }
+  }
+
+  return limits;
+}
 
 function buildClassPredicate(
   allowClasses: ClassAllowlist | undefined,
@@ -153,10 +175,7 @@ function detectDisallowedScheme(
 }
 
 function resolveHtmlPolicy(options: PureHtmlOptions) {
-  const maxLength = options.maxLength ?? DEFAULT_MAX_HTML_LENGTH;
-  if (typeof maxLength !== "number" || !Number.isInteger(maxLength) || maxLength <= 0) {
-    throw new PureParseError("Option 'maxLength' must be a positive integer", "UNSAFE_CONFIG");
-  }
+  const limits = resolveHtmlLimits(options.limits);
 
   const allowLinks = Boolean(options.allowLinks);
   const allowUnsafeTags = Boolean(options.allowUnsafeTags);
@@ -194,7 +213,7 @@ function resolveHtmlPolicy(options: PureHtmlOptions) {
   const allowedSchemeSet = new Set(schemes);
 
   return {
-    maxLength,
+    limits,
     allowLinks,
     allowUnsafeTags,
     allowProtocolRelative,
@@ -238,9 +257,9 @@ export function pureInspectHtml(dirtyHtml: string, options: PureHtmlOptions = {}
   }
 
   const policy = resolveHtmlPolicy(options);
-  if (dirtyHtml.length > policy.maxLength) {
+  if (dirtyHtml.length > policy.limits.maxCodeLength) {
     throw new PureParseError(
-      `HTML input length ${dirtyHtml.length} exceeds limit (${policy.maxLength})`,
+      `HTML input length ${dirtyHtml.length} exceeds limit (${policy.limits.maxCodeLength})`,
       "INPUT_TOO_LARGE",
     );
   }
