@@ -38,6 +38,10 @@ describe("built package exports (ESM and CJS)", () => {
     expect(typeof root.safePureParseUi).toBe("function");
     expect(typeof htmlMod.HTML_POLICY_PRESETS).toBe("object");
     expect(typeof htmlMod.createHtmlPolicy).toBe("function");
+    expect(htmlMod.DEFAULT_PURE_HTML_LIMITS).toBe(root.DEFAULT_PURE_HTML_LIMITS);
+    expect((htmlMod.DEFAULT_PURE_HTML_LIMITS as { maxCodeLength: number }).maxCodeLength).toBe(
+      200_000,
+    );
     expect(typeof cssMod.CSS_POLICY_PRESETS).toBe("object");
     expect(typeof cssMod.createCssPolicy).toBe("function");
 

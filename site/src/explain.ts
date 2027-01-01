@@ -22,7 +22,7 @@ export interface SnippetState {
     allowClasses: string;
     allowProtocolRelative: boolean;
     strict: boolean;
-    maxLength?: string;
+    maxCodeLength?: string;
   };
   css: {
     input: string;
@@ -317,8 +317,8 @@ console.log(result);`;
     if (classes.length) opts.push(`  allowClasses: ${JSON.stringify(classes)},`);
     if (s.html.allowProtocolRelative) opts.push("  allowProtocolRelative: true,");
     if (s.html.strict) opts.push("  strict: true,");
-    const maxLen = parsePositiveInt(s.html.maxLength, 200_000);
-    if (maxLen !== undefined) opts.push(`  maxLength: ${maxLen},`);
+    const maxLen = parsePositiveInt(s.html.maxCodeLength, 200_000);
+    if (maxLen !== undefined) opts.push(`  limits: { maxCodeLength: ${maxLen} },`);
     const optArg = opts.length ? `,\n{\n${opts.join("\n")}\n}` : "";
     return `import { pureParseHtml } from "@samirdamle/pure-parser/html";
 

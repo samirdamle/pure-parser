@@ -51,7 +51,7 @@ function createInitialState() {
       allowClasses: htmlFirst.allowClasses ?? "card",
       allowProtocolRelative: false,
       strict: false,
-      maxLength: "200000",
+      maxCodeLength: "200000",
     },
     css: {
       input: cssFirst.css,
@@ -353,13 +353,13 @@ function renderFnOutput(): string {
 
 function renderHtmlOutput(): string {
   const allowClasses = parseClassList(state.html.allowClasses);
-  const maxLength = parseMaxLength(state.html.maxLength);
+  const maxCodeLength = parseMaxLength(state.html.maxCodeLength);
   const options = {
     allowLinks: state.html.allowLinks,
     allowClasses,
     allowProtocolRelative: state.html.allowProtocolRelative,
     strict: state.html.strict,
-    maxLength,
+    limits: maxCodeLength !== undefined ? { maxCodeLength } : undefined,
   };
   try {
     const report = pureInspectHtml(state.html.input, options);
@@ -644,7 +644,7 @@ function renderInputPane(): string {
         </label>
         <label title="Maximum input HTML length in characters (default: 200000)">
           Max length
-          <input type="number" id="html-max-len" class="text-input max-len-input mono" min="1" value="${escapeHtml(state.html.maxLength)}"/>
+          <input type="number" id="html-max-len" class="text-input max-len-input mono" min="1" value="${escapeHtml(state.html.maxCodeLength)}"/>
         </label>
       </div>
     `;
@@ -743,7 +743,7 @@ function resetCurrentTab(): void {
       allowClasses: p.allowClasses ?? "card",
       allowProtocolRelative: false,
       strict: false,
-      maxLength: "200000",
+      maxCodeLength: "200000",
     };
   } else if (state.tab === "fn") {
     const p = FN_PRESETS[0]!;
@@ -1131,7 +1131,7 @@ function bindEvents(): void {
     state.html.allowClasses = v;
   });
   bindText("html-max-len", (v) => {
-    state.html.maxLength = v;
+    state.html.maxCodeLength = v;
   });
   bindCheck("html-links", (c) => {
     state.html.allowLinks = c;

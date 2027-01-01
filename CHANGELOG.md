@@ -11,6 +11,7 @@ This project follows [Semantic Versioning](https://semver.org/).
   - `inspectPureFn` → `pureInspectFn`, `inspectPureHtml` → `pureInspectHtml`, `inspectPureCss` → `pureInspectCss`, `inspectPureUi` → `pureInspectUi`
   - `compilePureFn` → `pureCompileFn`
   - `safeParsePure*` → `safePureParse*`, `safeCompilePureFn` → `safePureCompileFn`
+- Unified HTML input length limit with JS and CSS: replaced `PureHtmlOptions.maxLength` with `PureHtmlOptions.limits.maxCodeLength` (default `200_000`). Added `PureHtmlLimits` and `DEFAULT_PURE_HTML_LIMITS`.
 
 ### Added
 - Non-throwing `PureParseResult<T>` helpers across all entry points: `safePureParseFn`, `safePureCompileFn`, `safePureParseHtml`, `safePureParseCss`, and `safePureParseUi` (plus `pureParser.safe*` methods).
