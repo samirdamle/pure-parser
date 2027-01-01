@@ -5,8 +5,12 @@ export interface PureFnLimits {
   maxCodeLength: number;
   /** Maximum AST nesting depth (default: 64) */
   maxAstDepth: number;
+  /** Maximum validated AST nodes (default: 1_000) */
+  maxNodes: number;
   /** Maximum AST evaluation steps per invocation (default: 10_000) */
   maxSteps: number;
+  /** Maximum wall-clock execution time in milliseconds per invocation (default: 50) */
+  maxTimeoutMs: number;
   /** Maximum nested callback invocation depth (default: 16) */
   maxCallDepth: number;
   /** Maximum array length created or processed (default: 10_000) */
@@ -20,7 +24,9 @@ export interface PureFnLimits {
 export const DEFAULT_PURE_FN_LIMITS: Readonly<PureFnLimits> = {
   maxCodeLength: 10_000,
   maxAstDepth: 64,
+  maxNodes: 1_000,
   maxSteps: 10_000,
+  maxTimeoutMs: 50,
   maxCallDepth: 16,
   maxArrayLength: 10_000,
   maxStringLength: 50_000,
@@ -41,7 +47,9 @@ export function resolveLimits(partial?: Partial<PureFnLimits>): PureFnLimits {
   const limits: PureFnLimits = {
     maxCodeLength: partial?.maxCodeLength ?? DEFAULT_PURE_FN_LIMITS.maxCodeLength,
     maxAstDepth: partial?.maxAstDepth ?? DEFAULT_PURE_FN_LIMITS.maxAstDepth,
+    maxNodes: partial?.maxNodes ?? DEFAULT_PURE_FN_LIMITS.maxNodes,
     maxSteps: partial?.maxSteps ?? DEFAULT_PURE_FN_LIMITS.maxSteps,
+    maxTimeoutMs: partial?.maxTimeoutMs ?? DEFAULT_PURE_FN_LIMITS.maxTimeoutMs,
     maxCallDepth: partial?.maxCallDepth ?? DEFAULT_PURE_FN_LIMITS.maxCallDepth,
     maxArrayLength: partial?.maxArrayLength ?? DEFAULT_PURE_FN_LIMITS.maxArrayLength,
     maxStringLength: partial?.maxStringLength ?? DEFAULT_PURE_FN_LIMITS.maxStringLength,
@@ -84,8 +92,18 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
 export class ExecutionBudget {
   private steps = 0;
   private callDepth = 0;
+  private readonly startedAt = Date.now();
 
   constructor(readonly limits: PureFnLimits) {}
+
+  assertTimeout(): void {
+    if (Date.now() - this.startedAt > this.limits.maxTimeoutMs) {
+      throw new PureParseError(
+        `Execution exceeded timeout limit (${this.limits.maxTimeoutMs}ms)`,
+        "RESOURCE_LIMIT",
+      );
+    }
+  }
 
   consumeStep(): void {
     this.steps += 1;
@@ -95,6 +113,7 @@ export class ExecutionBudget {
         "RESOURCE_LIMIT",
       );
     }
+    this.assertTimeout();
   }
 
   enterCall(): void {

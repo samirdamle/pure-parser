@@ -50,6 +50,7 @@ export interface ValidateOptions {
   limits: PureFnLimits;
   allowRandom: boolean;
   stats?: MutableFnStats;
+  nodeCounter?: { count: number };
 }
 
 export function createFnStats(): MutableFnStats {
@@ -83,6 +84,16 @@ function recordNode(depth: number, options: ValidateOptions, loc?: SourceLocatio
       "RESOURCE_LIMIT",
       loc,
     );
+  }
+  if (options.nodeCounter) {
+    options.nodeCounter.count += 1;
+    if (options.nodeCounter.count > options.limits.maxNodes) {
+      throw new PureParseError(
+        `AST node count exceeds limit (${options.limits.maxNodes})`,
+        "RESOURCE_LIMIT",
+        loc,
+      );
+    }
   }
   if (options.stats) {
     options.stats.nodeCount += 1;
