@@ -15,13 +15,14 @@ export interface FriendlyError {
 
 export interface SnippetState {
   tab: "fn" | "html" | "css" | "ui";
-  fn: { code: string; args: string; allowRandom: boolean };
+  fn: { code: string; args: string; allowRandom: boolean; maxCodeLength?: string };
   html: {
     input: string;
     allowLinks: boolean;
     allowClasses: string;
     allowProtocolRelative: boolean;
     strict: boolean;
+    maxLength?: string;
   };
   css: {
     input: string;
@@ -31,6 +32,7 @@ export interface SnippetState {
     allowCustomProperties: boolean;
     allowMedia: boolean;
     strict: boolean;
+    maxCodeLength?: string;
   };
   ui: {
     html: string;
@@ -251,6 +253,10 @@ export function explainError(err: unknown): FriendlyError {
         tip =
           "Strict mode throws instead of silently stripping. Turn off strict mode to keep the safe rules.";
         break;
+      case "INPUT_TOO_LARGE":
+        headline = "Input exceeded max length";
+        tip = "Shorten the input text or raise the Max length option below.";
+        break;
       default:
         break;
     }
@@ -272,10 +278,20 @@ export function explainError(err: unknown): FriendlyError {
   };
 }
 
+function parsePositiveInt(raw: string | undefined, defaultValue: number): number | undefined {
+  const trimmed = raw?.trim();
+  if (!trimmed) return undefined;
+  const num = Number(trimmed);
+  if (!Number.isInteger(num) || num <= 0 || num === defaultValue) return undefined;
+  return num;
+}
+
 export function buildCodeSnippet(s: SnippetState): string {
   if (s.tab === "fn") {
     const opts: string[] = [];
     if (s.fn.allowRandom) opts.push("  allowRandom: true,");
+    const maxCode = parsePositiveInt(s.fn.maxCodeLength, 10_000);
+    if (maxCode !== undefined) opts.push(`  limits: { maxCodeLength: ${maxCode} },`);
     const optArg = opts.length ? `,\n{\n${opts.join("\n")}\n}` : "";
     const argsText = s.fn.args.trim() || "[]";
     let spreadArgs = "";
@@ -301,6 +317,8 @@ console.log(result);`;
     if (classes.length) opts.push(`  allowClasses: ${JSON.stringify(classes)},`);
     if (s.html.allowProtocolRelative) opts.push("  allowProtocolRelative: true,");
     if (s.html.strict) opts.push("  strict: true,");
+    const maxLen = parsePositiveInt(s.html.maxLength, 200_000);
+    if (maxLen !== undefined) opts.push(`  maxLength: ${maxLen},`);
     const optArg = opts.length ? `,\n{\n${opts.join("\n")}\n}` : "";
     return `import { pureParseHtml } from "@samirdamle/pure-parser/html";
 
@@ -316,6 +334,8 @@ console.log(safeHtml);`;
     if (s.css.allowImportant) opts.push("  allowImportant: true,");
     if (s.css.allowCustomProperties) opts.push("  allowCustomProperties: true,");
     if (s.css.strict) opts.push("  strict: true,");
+    const maxCode = parsePositiveInt(s.css.maxCodeLength, 50_000);
+    if (maxCode !== undefined) opts.push(`  limits: { maxCodeLength: ${maxCode} },`);
     const optArg = opts.length ? `,\n{\n${opts.join("\n")}\n}` : "";
     return `import { pureParseCss } from "@samirdamle/pure-parser/css";
 
