@@ -117,6 +117,25 @@ describe("pureParseHtml and pureInspectHtml", () => {
     );
   });
 
+  it("enforces limits.maxDepth and limits.maxNodes without void tags leaking depth", () => {
+    expect(() => pureParseHtml("<b>ok</b>", { limits: { maxDepth: 0 } })).toThrow(
+      expect.objectContaining({ code: "UNSAFE_CONFIG" }),
+    );
+    expect(() => pureParseHtml("<b>ok</b>", { limits: { maxNodes: -1 } })).toThrow(
+      expect.objectContaining({ code: "UNSAFE_CONFIG" }),
+    );
+    expect(() =>
+      pureParseHtml("<div><div><p>deep</p></div></div>", { limits: { maxDepth: 2 } }),
+    ).toThrow(expect.objectContaining({ code: "RESOURCE_LIMIT" }));
+    expect(() => pureParseHtml("<p>1</p><p>2</p><p>3</p>", { limits: { maxNodes: 2 } })).toThrow(
+      expect.objectContaining({ code: "RESOURCE_LIMIT" }),
+    );
+    expect(pureParseHtml("<div>a<br><hr>b</div>", { limits: { maxDepth: 2, maxNodes: 4 } })).toBe(
+      "<div>a<br /><hr />b</div>",
+    );
+    expect(pureParseHtml("</div><p>ok</p>", { limits: { maxDepth: 1 } })).toBe("<p>ok</p>");
+  });
+
   it("records disallowed schemes inside disallowed tags and non-href URL attributes", () => {
     const report = pureInspectHtml(`<img src="javascript:alert(1)"><div href="//evil.com">x</div>`);
     expect(report.removedTags).toContain("img");
