@@ -3,24 +3,24 @@ import { runSafe } from "../src/errors";
 import {
   PureParseError,
   pureParser,
-  safeCompilePureFn,
-  safeParsePureCss,
-  safeParsePureFn,
-  safeParsePureHtml,
-  safeParsePureUi,
+  safePureCompileFn,
+  safePureParseCss,
+  safePureParseFn,
+  safePureParseHtml,
+  safePureParseUi,
 } from "../src/index";
 
-describe("safeParsePure* helpers", () => {
-  it("safeParsePureFn returns ok result with callable function on valid input", () => {
-    const res = safeParsePureFn<(x: number, y: number) => number>("(x, y) => x + y");
+describe("safePureParse* helpers", () => {
+  it("safePureParseFn returns ok result with callable function on valid input", () => {
+    const res = safePureParseFn<(x: number, y: number) => number>("(x, y) => x + y");
     expect(res.ok).toBe(true);
     if (res.ok) {
       expect(res.value(2, 5)).toBe(7);
     }
   });
 
-  it("safeParsePureFn returns structured PureParseError on blocked input", () => {
-    const res = safeParsePureFn("() => process.env.SECRET");
+  it("safePureParseFn returns structured PureParseError on blocked input", () => {
+    const res = safePureParseFn("() => process.env.SECRET");
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.error).toBeInstanceOf(PureParseError);
@@ -28,8 +28,8 @@ describe("safeParsePure* helpers", () => {
     }
   });
 
-  it("safeCompilePureFn returns function and inspection report on valid input", () => {
-    const res = safeCompilePureFn<(price: number) => number>("(price) => Math.round(price * 0.9)");
+  it("safePureCompileFn returns function and inspection report on valid input", () => {
+    const res = safePureCompileFn<(price: number) => number>("(price) => Math.round(price * 0.9)");
     expect(res.ok).toBe(true);
     if (res.ok) {
       expect(res.value.fn(100)).toBe(90);
@@ -38,19 +38,19 @@ describe("safeParsePure* helpers", () => {
     }
   });
 
-  it("safeCompilePureFn returns PureParseError on disallowed syntax", () => {
-    const res = safeCompilePureFn("() => { while (true) {} }");
+  it("safePureCompileFn returns PureParseError on disallowed syntax", () => {
+    const res = safePureCompileFn("() => { while (true) {} }");
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.error.code).toBe("DISALLOWED_SYNTAX");
     }
   });
 
-  it("safeParsePureHtml returns sanitized HTML and errors cleanly in strict mode", () => {
-    const clean = safeParsePureHtml('<p onclick="alert(1)">Hello <strong>world</strong></p>');
+  it("safePureParseHtml returns sanitized HTML and errors cleanly in strict mode", () => {
+    const clean = safePureParseHtml('<p onclick="alert(1)">Hello <strong>world</strong></p>');
     expect(clean).toEqual({ ok: true, value: "<p>Hello <strong>world</strong></p>" });
 
-    const strict = safeParsePureHtml("<script>alert(1)</script>", { strict: true });
+    const strict = safePureParseHtml("<script>alert(1)</script>", { strict: true });
     expect(strict.ok).toBe(false);
     if (!strict.ok) {
       expect(strict.error).toBeInstanceOf(PureParseError);
@@ -58,8 +58,8 @@ describe("safeParsePure* helpers", () => {
     }
   });
 
-  it("safeParsePureCss returns scoped CSS and errors cleanly in strict mode", () => {
-    const clean = safeParsePureCss(".card { padding: 12px; position: fixed; }", {
+  it("safePureParseCss returns scoped CSS and errors cleanly in strict mode", () => {
+    const clean = safePureParseCss(".card { padding: 12px; position: fixed; }", {
       scope: ".pp-root",
     });
     expect(clean.ok).toBe(true);
@@ -68,21 +68,21 @@ describe("safeParsePure* helpers", () => {
       expect(clean.value).not.toContain("position");
     }
 
-    const strict = safeParsePureCss("body { color: red; }", { strict: true });
+    const strict = safePureParseCss("body { color: red; }", { strict: true });
     expect(strict.ok).toBe(false);
     if (!strict.ok) {
       expect(strict.error.code).toBe("UNSAFE_CSS");
     }
 
-    const syntax = safeParsePureCss(".card { color: ");
+    const syntax = safePureParseCss(".card { color: ");
     expect(syntax.ok).toBe(false);
     if (!syntax.ok) {
       expect(syntax.error.code).toBe("SYNTAX_ERROR");
     }
   });
 
-  it("safeParsePureUi bundles HTML, CSS, and JS safely or returns error", () => {
-    const ok = safeParsePureUi<(n: number) => number>(
+  it("safePureParseUi bundles HTML, CSS, and JS safely or returns error", () => {
+    const ok = safePureParseUi<(n: number) => number>(
       {
         html: '<div class="card">{{val}}</div>',
         css: ".card { color: white; }",
@@ -97,7 +97,7 @@ describe("safeParsePure* helpers", () => {
       expect(ok.value.fn?.(21)).toBe(42);
     }
 
-    const bad = safeParsePureUi(
+    const bad = safePureParseUi(
       { html: "<script>alert(1)</script>", css: ".card { color: red; }" },
       { strict: true },
     );

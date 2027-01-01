@@ -1,12 +1,12 @@
 import {
-  compilePureFn,
   createPureFnCache,
-  inspectPureCss,
-  inspectPureHtml,
-  inspectPureUi,
-  parsePureCss,
-  parsePureHtml,
-  parsePureUi,
+  pureCompileFn,
+  pureInspectCss,
+  pureInspectHtml,
+  pureInspectUi,
+  pureParseCss,
+  pureParseHtml,
+  pureParseUi,
 } from "@samirdamle/pure-parser";
 import {
   buildCodeSnippet,
@@ -250,7 +250,7 @@ function renderFriendlyErrorBox(err: unknown): string {
 function renderFnOutput(): string {
   const t0 = performance.now();
   try {
-    const compiled = compilePureFn<(...args: unknown[]) => unknown>(state.fn.code, {
+    const compiled = pureCompileFn<(...args: unknown[]) => unknown>(state.fn.code, {
       allowRandom: state.fn.allowRandom,
       cache: fnCache,
     });
@@ -319,8 +319,8 @@ function renderHtmlOutput(): string {
     strict: state.html.strict,
   };
   try {
-    const report = inspectPureHtml(state.html.input, options);
-    const clean = parsePureHtml(state.html.input, options);
+    const report = pureInspectHtml(state.html.input, options);
+    const clean = pureParseHtml(state.html.input, options);
     const notes = explainHtmlReport(report);
     const badge = report.changed
       ? `<span class="badge ok">✓ Cleaned up</span>`
@@ -357,11 +357,11 @@ function renderCssOutput(): string {
     strict: state.css.strict,
   };
   try {
-    const report = inspectPureCss(state.css.input, {
+    const report = pureInspectCss(state.css.input, {
       ...options,
       allowAtRules: [...options.allowAtRules],
     });
-    const clean = parsePureCss(state.css.input, {
+    const clean = pureParseCss(state.css.input, {
       ...options,
       allowAtRules: [...options.allowAtRules],
     });
@@ -409,8 +409,8 @@ function renderUiOutput(): string {
       scope: state.ui.scope.trim() || undefined,
     };
 
-    const report = inspectPureUi(input, options);
-    const ui = parsePureUi<(...args: unknown[]) => Record<string, unknown>>(input, options);
+    const report = pureInspectUi(input, options);
+    const ui = pureParseUi<(...args: unknown[]) => Record<string, unknown>>(input, options);
 
     const parsedArgs = JSON.parse(state.ui.args || "[]") as unknown[];
     const model = ui.fn ? ui.fn(...parsedArgs) : {};
@@ -716,15 +716,15 @@ function resetCurrentTab(): void {
   render();
 }
 
-const QUICK_START_CODE = `import { parsePureFn, parsePureHtml, parsePureCss } from "@samirdamle/pure-parser";
+const QUICK_START_CODE = `import { pureParseFn, pureParseHtml, pureParseCss } from "@samirdamle/pure-parser";
 
-const calcDiscount = parsePureFn("(price, off = 0.2) => Math.round(price * (1 - off))");
+const calcDiscount = pureParseFn("(price, off = 0.2) => Math.round(price * (1 - off))");
 console.log(calcDiscount(120)); // 96
 
-const safeHtml = parsePureHtml('<p onclick="alert(1)">Hello <strong>friend</strong></p>');
+const safeHtml = pureParseHtml('<p onclick="alert(1)">Hello <strong>friend</strong></p>');
 // "<p>Hello <strong>friend</strong></p>"
 
-const safeCss = parsePureCss(".card { color: indigo; position: fixed; }", { scope: ".widget" });
+const safeCss = pureParseCss(".card { color: indigo; position: fixed; }", { scope: ".widget" });
 // ".widget .card { color: indigo; }"`;
 
 function render(): void {
@@ -737,7 +737,7 @@ function render(): void {
         <a class="brand" href="#">
           <span class="brand-mark">{ 👌 }</span>
           <span>pure-parser</span>
-          <span class="version-pill mono">v0.4.2</span>
+          <span class="version-pill mono">v0.5.0</span>
         </a>
         <nav class="nav-actions" aria-label="Primary navigation">
           <a class="nav-link" href="#playground">Try it</a>
@@ -884,12 +884,12 @@ function render(): void {
               <li><span>/fn</span><small>Pure JS functions</small></li>
               <li><span>/html</span><small>Clean HTML (no acorn)</small></li>
               <li><span>/css</span><small>Scoped CSS (no acorn)</small></li>
-              <li><span>(root)</span><small>All three + parsePureUi</small></li>
+              <li><span>(root)</span><small>All three + pureParseUi</small></li>
             </ul>
           </div>
           <div class="step-card">
             <h3>3. Parse and run</h3>
-            <p>Use <code>parsePure*</code> to convert text. Use <code>inspectPure*</code> to see removed items.</p>
+            <p>Use <code>pureParse*</code> to convert text. Use <code>pureInspect*</code> to see removed items.</p>
             <div class="step-links">
               <a href="https://github.com/samirdamle/pure-parser/tree/main/examples" target="_blank" rel="noreferrer">Examples →</a>
               <a href="https://github.com/samirdamle/pure-parser#readme" target="_blank" rel="noreferrer">Docs →</a>

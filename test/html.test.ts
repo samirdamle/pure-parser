@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   createDomPurifyConfig,
-  inspectPureHtml,
   PureParseError,
-  parsePureHtml,
+  pureInspectHtml,
+  pureParseHtml,
   pureParser,
 } from "../src";
 
-describe("parsePureHtml and inspectPureHtml", () => {
+describe("pureParseHtml and pureInspectHtml", () => {
   it("preserves safe presentation tags and strips class by default", () => {
     const clean = pureParser.html(
       `<div class="fixed inset-0 z-50"><h2>Title</h2><p>Hello <b>world</b></p></div>`,
@@ -17,11 +17,11 @@ describe("parsePureHtml and inspectPureHtml", () => {
 
   it("supports allowClasses as boolean, string[], RegExp, and predicate", () => {
     const input = `<p class="card prose-lg fixed">Hi</p>`;
-    expect(parsePureHtml(input, { allowClasses: true })).toBe(input);
-    expect(parsePureHtml(input, { allowClasses: ["card"] })).toBe(`<p class="card">Hi</p>`);
-    expect(parsePureHtml(input, { allowClasses: /^prose-/ })).toBe(`<p class="prose-lg">Hi</p>`);
+    expect(pureParseHtml(input, { allowClasses: true })).toBe(input);
+    expect(pureParseHtml(input, { allowClasses: ["card"] })).toBe(`<p class="card">Hi</p>`);
+    expect(pureParseHtml(input, { allowClasses: /^prose-/ })).toBe(`<p class="prose-lg">Hi</p>`);
     expect(
-      parsePureHtml(input, {
+      pureParseHtml(input, {
         allowClasses: (cls, tag) => tag === "p" && cls === "card",
       }),
     ).toBe(`<p class="card">Hi</p>`);
@@ -29,17 +29,17 @@ describe("parsePureHtml and inspectPureHtml", () => {
 
   it("strips scripts, event handlers, javascript: links, and protocol-relative URLs", () => {
     const dirty = `<p onclick="alert(1)">Hi</p><script>steal()</script><a href="javascript:alert(1)">Click</a><a href="//evil.com">Proto</a>`;
-    expect(parsePureHtml(dirty)).toBe(`<p>Hi</p>ClickProto`);
-    expect(parsePureHtml(`<a href="//evil.com">Proto</a>`, { allowLinks: true })).toBe(
+    expect(pureParseHtml(dirty)).toBe(`<p>Hi</p>ClickProto`);
+    expect(pureParseHtml(`<a href="//evil.com">Proto</a>`, { allowLinks: true })).toBe(
       `<a>Proto</a>`,
     );
-    expect(parsePureHtml(`<a href="&#106;avascript:alert(1)">Bad</a>`, { allowLinks: true })).toBe(
+    expect(pureParseHtml(`<a href="&#106;avascript:alert(1)">Bad</a>`, { allowLinks: true })).toBe(
       `<a>Bad</a>`,
     );
   });
 
   it("hardens allowed links with rel='noopener noreferrer nofollow' and allows mailto/https", () => {
-    const clean = parsePureHtml(
+    const clean = pureParseHtml(
       `<a href="https://example.com" title="Ex" target="_blank">Link</a> <a href="mailto:hi@example.com">Mail</a>`,
       { allowLinks: true },
     );
@@ -50,7 +50,7 @@ describe("parsePureHtml and inspectPureHtml", () => {
 
   it("allows protocol-relative URLs only when explicitly opted in", () => {
     expect(
-      parsePureHtml(`<a href="//example.com">Link</a>`, {
+      pureParseHtml(`<a href="//example.com">Link</a>`, {
         allowLinks: true,
         allowProtocolRelative: true,
       }),
@@ -66,7 +66,7 @@ describe("parsePureHtml and inspectPureHtml", () => {
       `<a href="https://example.com" title='hi'>link</a>`,
     ];
     for (const html of benignSamples) {
-      expect(() => parsePureHtml(html, { strict: true, allowLinks: true })).not.toThrow();
+      expect(() => pureParseHtml(html, { strict: true, allowLinks: true })).not.toThrow();
     }
   });
 
@@ -80,28 +80,28 @@ describe("parsePureHtml and inspectPureHtml", () => {
     expect(report.removedAttributes).toContainEqual({ tag: "a", attribute: "href" });
     expect(report.removedSchemes).toContain("javascript");
 
-    expect(() => parsePureHtml(dirty, { strict: true, allowLinks: true })).toThrow(
+    expect(() => pureParseHtml(dirty, { strict: true, allowLinks: true })).toThrow(
       expect.objectContaining({ code: "UNSAFE_HTML" }),
     );
   });
 
   it("rejects inherently unsafe tags and unsafe URL schemes in options", () => {
-    expect(() => parsePureHtml("<b>ok</b>", { allowedTags: ["script"] })).toThrow(
+    expect(() => pureParseHtml("<b>ok</b>", { allowedTags: ["script"] })).toThrow(
       expect.objectContaining({ code: "UNSAFE_CONFIG" }),
     );
-    expect(() => parsePureHtml("<b>ok</b>", { allowedTags: ["svg"] })).toThrow(
+    expect(() => pureParseHtml("<b>ok</b>", { allowedTags: ["svg"] })).toThrow(
       expect.objectContaining({ code: "UNSAFE_CONFIG" }),
     );
-    expect(() => parsePureHtml("<b>ok</b>", { allowedSchemes: ["javascript"] })).toThrow(
+    expect(() => pureParseHtml("<b>ok</b>", { allowedSchemes: ["javascript"] })).toThrow(
       expect.objectContaining({ code: "UNSAFE_CONFIG" }),
     );
-    expect(() => parsePureHtml("<b>ok</b>", { maxLength: 0 })).toThrow(
+    expect(() => pureParseHtml("<b>ok</b>", { maxLength: 0 })).toThrow(
       expect.objectContaining({ code: "UNSAFE_CONFIG" }),
     );
   });
 
   it("allows unsafe tags only when allowUnsafeTags is explicitly true", () => {
-    const html = parsePureHtml(`<p>ok</p><style>.a{color:red}</style>`, {
+    const html = pureParseHtml(`<p>ok</p><style>.a{color:red}</style>`, {
       allowedTags: ["p", "style"],
       allowUnsafeTags: true,
     });
@@ -109,16 +109,16 @@ describe("parsePureHtml and inspectPureHtml", () => {
   });
 
   it("validates non-string input and maxLength", () => {
-    expect(() => parsePureHtml(null as unknown as string)).toThrow(
+    expect(() => pureParseHtml(null as unknown as string)).toThrow(
       expect.objectContaining({ code: "INVALID_INPUT" }),
     );
-    expect(() => parsePureHtml("<p>hello world</p>", { maxLength: 5 })).toThrow(
+    expect(() => pureParseHtml("<p>hello world</p>", { maxLength: 5 })).toThrow(
       expect.objectContaining({ code: "INPUT_TOO_LARGE" }),
     );
   });
 
   it("records disallowed schemes inside disallowed tags and non-href URL attributes", () => {
-    const report = inspectPureHtml(`<img src="javascript:alert(1)"><div href="//evil.com">x</div>`);
+    const report = pureInspectHtml(`<img src="javascript:alert(1)"><div href="//evil.com">x</div>`);
     expect(report.removedTags).toContain("img");
     expect(report.removedSchemes).toContain("javascript");
     expect(report.removedSchemes).toContain("//");

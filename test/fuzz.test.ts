@@ -1,17 +1,17 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
-  inspectPureCss,
-  inspectPureHtml,
   PureParseError,
-  parsePureCss,
-  parsePureFn,
-  parsePureHtml,
+  pureInspectCss,
+  pureInspectHtml,
+  pureParseCss,
+  pureParseFn,
+  pureParseHtml,
 } from "../src";
 
 describe("fast-check property and fuzz tests", () => {
-  it("parsePureFn preserves arithmetic consistency and never throws unexpected errors on random numbers", () => {
-    const fn = parsePureFn<(a: number, b: number) => number>(`(a, b) => a + b * 2`);
+  it("pureParseFn preserves arithmetic consistency and never throws unexpected errors on random numbers", () => {
+    const fn = pureParseFn<(a: number, b: number) => number>(`(a, b) => a + b * 2`);
     fc.assert(
       fc.property(
         fc.integer({ min: -10_000, max: 10_000 }),
@@ -24,11 +24,11 @@ describe("fast-check property and fuzz tests", () => {
     );
   });
 
-  it("parsePureFn rejects arbitrary fuzz strings with PureParseError or evaluates safely", () => {
+  it("pureParseFn rejects arbitrary fuzz strings with PureParseError or evaluates safely", () => {
     fc.assert(
       fc.property(fc.string({ maxLength: 80 }), (code) => {
         try {
-          const fn = parsePureFn<() => unknown>(code, {
+          const fn = pureParseFn<() => unknown>(code, {
             limits: { maxSteps: 100, maxAstDepth: 16 },
           });
           expect(typeof fn).toBe("function");
@@ -40,8 +40,8 @@ describe("fast-check property and fuzz tests", () => {
     );
   });
 
-  it("parsePureFn never pollutes Object.prototype on random object inputs", () => {
-    const fn = parsePureFn<(obj: Record<string, unknown>) => Record<string, unknown>>(
+  it("pureParseFn never pollutes Object.prototype on random object inputs", () => {
+    const fn = pureParseFn<(obj: Record<string, unknown>) => Record<string, unknown>>(
       `(obj) => ({ ...obj, checked: true })`,
     );
 
@@ -63,7 +63,7 @@ describe("fast-check property and fuzz tests", () => {
     );
   });
 
-  it("parsePureHtml never leaves script tags or javascript: URLs under random obfuscation", () => {
+  it("pureParseHtml never leaves script tags or javascript: URLs under random obfuscation", () => {
     const scheme = fc.constantFrom(
       "javascript",
       "JaVaScRiPt",
@@ -75,7 +75,7 @@ describe("fast-check property and fuzz tests", () => {
     fc.assert(
       fc.property(scheme, fc.string({ maxLength: 30 }), (badScheme, payload) => {
         const html = `<a href="${badScheme}:${payload}">click</a><script>${payload}</script>`;
-        const clean = parsePureHtml(html, { allowLinks: true });
+        const clean = pureParseHtml(html, { allowLinks: true });
         expect(clean.toLowerCase()).not.toContain("<script");
         expect(clean.toLowerCase()).not.toContain("href=");
       }),
@@ -83,13 +83,13 @@ describe("fast-check property and fuzz tests", () => {
     );
   });
 
-  it("inspectPureHtml returns consistent changed flag for random plain text", () => {
+  it("pureInspectHtml returns consistent changed flag for random plain text", () => {
     const plainText = fc
       .string({ maxLength: 40 })
       .filter((s) => !s.includes("<") && !s.includes(">"));
     fc.assert(
       fc.property(plainText, (text) => {
-        const report = inspectPureHtml(`<p>${text}</p>`, { strict: true });
+        const report = pureInspectHtml(`<p>${text}</p>`, { strict: true });
         expect(report.changed).toBe(false);
         expect(report.removedTags).toEqual([]);
         expect(report.removedAttributes).toEqual([]);
@@ -99,11 +99,11 @@ describe("fast-check property and fuzz tests", () => {
     );
   });
 
-  it("parsePureCss rejects arbitrary fuzz strings safely and strips url() / @import", () => {
+  it("pureParseCss rejects arbitrary fuzz strings safely and strips url() / @import", () => {
     fc.assert(
       fc.property(fc.string({ maxLength: 80 }), (raw) => {
         try {
-          const out = parsePureCss(raw);
+          const out = pureParseCss(raw);
           expect(out.toLowerCase()).not.toContain("@import");
           expect(out.toLowerCase()).not.toContain("expression(");
         } catch (err) {
@@ -121,7 +121,7 @@ describe("fast-check property and fuzz tests", () => {
     );
     fc.assert(
       fc.property(badUrl, (url) => {
-        const report = inspectPureCss(`.card { background: url("${url}"); }`);
+        const report = pureInspectCss(`.card { background: url("${url}"); }`);
         expect(report.changed).toBe(true);
         expect(report.css).toBe("");
       }),

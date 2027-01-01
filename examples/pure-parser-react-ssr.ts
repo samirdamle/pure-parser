@@ -2,7 +2,7 @@
  * Example: React / Next.js Server Component helper for safely rendering
  * untrusted AI-generated card HTML and scoped CSS with shared class policies.
  */
-import { inspectPureUi, parsePureUi } from "@samirdamle/pure-parser";
+import { pureInspectUi, pureParseUi } from "@samirdamle/pure-parser";
 
 const CARD_CLASSES = ["card", "badge", "title", "body"] as const;
 
@@ -19,7 +19,7 @@ export function prepareSafeWidget(
   scopeClass = "pp-widget",
 ): SafeWidgetProps {
   const scope = `.${scopeClass}`;
-  const report = inspectPureUi(
+  const report = pureInspectUi(
     { html: rawHtml, css: rawCss },
     {
       allowClasses: CARD_CLASSES,
@@ -28,7 +28,7 @@ export function prepareSafeWidget(
     },
   );
 
-  const sanitized = parsePureUi(
+  const sanitized = pureParseUi(
     { html: rawHtml, css: rawCss },
     {
       allowClasses: CARD_CLASSES,

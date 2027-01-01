@@ -68,7 +68,8 @@ export function validateScopeSelector(scope: string): string {
       "UNSAFE_CONFIG",
     );
   }
-  if (!/^[.#]?[a-zA-Z0-9_-]+(\s*[.#]?[a-zA-Z0-9_-]+)*$/.test(trimmed)) {
+  // Each repeat must start with whitespace or "." / "#" (disjoint from identifier chars) to prevent ReDoS.
+  if (!/^[.#]?[a-zA-Z0-9_-]+(?:(?:\s+[.#]?|[.#])[a-zA-Z0-9_-]+)*$/.test(trimmed)) {
     throw new PureParseError(
       `Option 'scope' contains disallowed selector syntax: '${trimmed}'`,
       "UNSAFE_CONFIG",

@@ -1,72 +1,72 @@
 import { describe, expect, it } from "vitest";
-import { PureParseError, parsePureFn } from "../src";
+import { PureParseError, pureParseFn } from "../src";
 
-describe("parsePureFn red-team security suite", () => {
+describe("pureParseFn red-team security suite", () => {
   it("blocks v0.1.0 exploit: shadowing Math to achieve arbitrary code execution", () => {
     const exploit = `() => {
       const Math = { fn: Object.getOwnPropertyDescriptor(Object.getPrototypeOf(() => 1), "constructor").value };
       const payload = Math.fn("return globalThis.process.env.USER");
       return JSON.stringify({ toJSON: payload });
     }`;
-    expect(() => parsePureFn(exploit)).toThrow(PureParseError);
+    expect(() => pureParseFn(exploit)).toThrow(PureParseError);
   });
 
   it("blocks v0.1.0 exploit: shadowing Math with globalThis.process", () => {
     expect(() =>
-      parsePureFn(`() => { const Math = globalThis.process; return Math.cwd(); }`),
+      pureParseFn(`() => { const Math = globalThis.process; return Math.cwd(); }`),
     ).toThrow(PureParseError);
   });
 
   it("blocks v0.1.0 exploit: reading process.env and globalThis", () => {
-    expect(() => parsePureFn(`() => process.env.USER`)).toThrow(
+    expect(() => pureParseFn(`() => process.env.USER`)).toThrow(
       expect.objectContaining({ code: "DISALLOWED_IDENTIFIER" }),
     );
-    expect(() => parsePureFn(`() => globalThis.process.version`)).toThrow(
+    expect(() => pureParseFn(`() => globalThis.process.version`)).toThrow(
       expect.objectContaining({ code: "DISALLOWED_IDENTIFIER" }),
     );
-    expect(() => parsePureFn(`() => window.location`)).toThrow(
+    expect(() => pureParseFn(`() => window.location`)).toThrow(
       expect.objectContaining({ code: "DISALLOWED_IDENTIFIER" }),
     );
-    expect(() => parsePureFn(`() => fetch("https://evil.com")`)).toThrow(
+    expect(() => pureParseFn(`() => fetch("https://evil.com")`)).toThrow(
       expect.objectContaining({ code: "DISALLOWED_CALL" }),
     );
   });
 
   it("blocks v0.1.0 exploit: prototype pollution and global mutation", () => {
     expect(() =>
-      parsePureFn(`() => Object.assign(Object.getPrototypeOf({}), { __polluted__: true })`),
+      pureParseFn(`() => Object.assign(Object.getPrototypeOf({}), { __polluted__: true })`),
     ).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => Object.assign(globalThis, { __pwned__: 42 })`)).toThrow(
+    expect(() => pureParseFn(`() => Object.assign(globalThis, { __pwned__: 42 })`)).toThrow(
       PureParseError,
     );
-    expect(() => parsePureFn(`() => Object.defineProperty({}, "x", { value: 1 })`)).toThrow(
+    expect(() => pureParseFn(`() => Object.defineProperty({}, "x", { value: 1 })`)).toThrow(
       PureParseError,
     );
-    expect(() => parsePureFn(`() => Object.setPrototypeOf({}, {})`)).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => Object.getOwnPropertyDescriptor({}, "x")`)).toThrow(
+    expect(() => pureParseFn(`() => Object.setPrototypeOf({}, {})`)).toThrow(PureParseError);
+    expect(() => pureParseFn(`() => Object.getOwnPropertyDescriptor({}, "x")`)).toThrow(
       PureParseError,
     );
   });
 
   it("blocks prototype properties statically, dynamically, and via JSON.parse or Object.fromEntries", () => {
-    expect(() => parsePureFn(`(x) => x.constructor`)).toThrow(
+    expect(() => pureParseFn(`(x) => x.constructor`)).toThrow(
       expect.objectContaining({ code: "DISALLOWED_PROPERTY" }),
     );
-    expect(() => parsePureFn(`(x) => x["__proto__"]`)).toThrow(
+    expect(() => pureParseFn(`(x) => x["__proto__"]`)).toThrow(
       expect.objectContaining({ code: "DISALLOWED_PROPERTY" }),
     );
-    expect(() => parsePureFn(`() => ({ __proto__: {} })`)).toThrow(
+    expect(() => pureParseFn(`() => ({ __proto__: {} })`)).toThrow(
       expect.objectContaining({ code: "DISALLOWED_PROPERTY" }),
     );
-    expect(() => parsePureFn(`({ constructor }) => constructor`)).toThrow(
+    expect(() => pureParseFn(`({ constructor }) => constructor`)).toThrow(
       expect.objectContaining({ code: "DISALLOWED_PROPERTY" }),
     );
-    expect(() => parsePureFn(`() => ({ ["a"]: 1 })`)).toThrow(
+    expect(() => pureParseFn(`() => ({ ["a"]: 1 })`)).toThrow(
       expect.objectContaining({ code: "DISALLOWED_PROPERTY" }),
     );
 
     const dynamicRead =
-      parsePureFn<(x: Record<string, unknown>, k: string) => unknown>(`(x, k) => x[k]`);
+      pureParseFn<(x: Record<string, unknown>, k: string) => unknown>(`(x, k) => x[k]`);
     expect(() => dynamicRead({ a: 1 }, "constructor")).toThrow(
       expect.objectContaining({ code: "DISALLOWED_PROPERTY" }),
     );
@@ -74,12 +74,12 @@ describe("parsePureFn red-team security suite", () => {
       expect.objectContaining({ code: "DISALLOWED_PROPERTY" }),
     );
 
-    const jsonPoison = parsePureFn<() => unknown>(
+    const jsonPoison = pureParseFn<() => unknown>(
       `() => JSON.parse('{"__proto__": {"polluted": true}}')`,
     );
     expect(() => jsonPoison()).toThrow(expect.objectContaining({ code: "DISALLOWED_PROPERTY" }));
 
-    const fromEntriesPoison = parsePureFn<() => unknown>(
+    const fromEntriesPoison = pureParseFn<() => unknown>(
       `() => Object.fromEntries([["__proto__", { x: 1 }]])`,
     );
     expect(() => fromEntriesPoison()).toThrow(
@@ -89,60 +89,60 @@ describe("parsePureFn red-team security suite", () => {
 
   it("blocks v0.1.0 exploit: getter recursion, mutating statements, RegExp, and closures as return", () => {
     expect(() =>
-      parsePureFn(
+      pureParseFn(
         `() => { const o = {}; const d = Object.defineProperty(o, "a", { get: () => o.a }); return d.a; }`,
       ),
     ).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => ({ get a() { return 1; } })`)).toThrow(PureParseError);
-    expect(() => parsePureFn(`(x) => { while (true) {} return x; }`)).toThrow(PureParseError);
-    expect(() => parsePureFn(`(x) => { let y = x; return y; }`)).toThrow(PureParseError);
-    expect(() => parsePureFn(`(x) => { x = 1; return x; }`)).toThrow(PureParseError);
-    expect(() => parsePureFn(`(x) => /a+/.test(x)`)).toThrow(PureParseError);
-    expect(() => parsePureFn(`(x) => /a+/`)).toThrow(PureParseError);
-    expect(() => parsePureFn(`(x) => delete x.a`)).toThrow(PureParseError);
-    expect(() => parsePureFn(`(x) => x instanceof Object`)).toThrow(PureParseError);
-    expect(() => parsePureFn(`(x) => "a" in x`)).toThrow(PureParseError);
-    expect(() => parsePureFn(`async () => 1`)).toThrow(PureParseError);
-    expect(() => parsePureFn(`function() { return 1; }`)).toThrow(PureParseError);
-    expect(() => parsePureFn(`(x) => [1, 2].push(3)`)).toThrow(PureParseError);
-    expect(() => parsePureFn(`(x) => [1, 2].sort()`)).toThrow(PureParseError);
-    expect(() => parsePureFn<() => unknown>(`() => ({ map: 1 }).map()`)()).toThrow(
+    expect(() => pureParseFn(`() => ({ get a() { return 1; } })`)).toThrow(PureParseError);
+    expect(() => pureParseFn(`(x) => { while (true) {} return x; }`)).toThrow(PureParseError);
+    expect(() => pureParseFn(`(x) => { let y = x; return y; }`)).toThrow(PureParseError);
+    expect(() => pureParseFn(`(x) => { x = 1; return x; }`)).toThrow(PureParseError);
+    expect(() => pureParseFn(`(x) => /a+/.test(x)`)).toThrow(PureParseError);
+    expect(() => pureParseFn(`(x) => /a+/`)).toThrow(PureParseError);
+    expect(() => pureParseFn(`(x) => delete x.a`)).toThrow(PureParseError);
+    expect(() => pureParseFn(`(x) => x instanceof Object`)).toThrow(PureParseError);
+    expect(() => pureParseFn(`(x) => "a" in x`)).toThrow(PureParseError);
+    expect(() => pureParseFn(`async () => 1`)).toThrow(PureParseError);
+    expect(() => pureParseFn(`function() { return 1; }`)).toThrow(PureParseError);
+    expect(() => pureParseFn(`(x) => [1, 2].push(3)`)).toThrow(PureParseError);
+    expect(() => pureParseFn(`(x) => [1, 2].sort()`)).toThrow(PureParseError);
+    expect(() => pureParseFn<() => unknown>(`() => ({ map: 1 }).map()`)()).toThrow(
       expect.objectContaining({ code: "DISALLOWED_CALL" }),
     );
 
-    const returnsClosure = parsePureFn<() => unknown>(`() => (x) => x + 1`);
+    const returnsClosure = pureParseFn<() => unknown>(`() => (x) => x + 1`);
     expect(() => returnsClosure()).toThrow(expect.objectContaining({ code: "DISALLOWED_SYNTAX" }));
   });
 
   it("blocks JSON reviver/replacer and non-namespace references", () => {
-    const jsonReviver = parsePureFn<() => unknown>(`() => JSON.parse('{"a":1}', (k, v) => v)`);
+    const jsonReviver = pureParseFn<() => unknown>(`() => JSON.parse('{"a":1}', (k, v) => v)`);
     expect(() => jsonReviver()).toThrow(expect.objectContaining({ code: "DISALLOWED_CALL" }));
-    const jsonReplacer = parsePureFn<() => unknown>(`() => JSON.stringify({ a: 1 }, (k, v) => v)`);
+    const jsonReplacer = pureParseFn<() => unknown>(`() => JSON.stringify({ a: 1 }, (k, v) => v)`);
     expect(() => jsonReplacer()).toThrow(expect.objectContaining({ code: "DISALLOWED_CALL" }));
-    expect(() => parsePureFn(`() => Math`)).toThrow(
+    expect(() => pureParseFn(`() => Math`)).toThrow(
       expect.objectContaining({ code: "DISALLOWED_GLOBAL" }),
     );
-    expect(() => parsePureFn(`() => Math.nonExistent`)).toThrow(
+    expect(() => pureParseFn(`() => Math.nonExistent`)).toThrow(
       expect.objectContaining({ code: "DISALLOWED_PROPERTY" }),
     );
   });
 
   it("enforces DoS resource limits on code size, depth, steps, arrays, strings, and objects", () => {
     expect(() =>
-      parsePureFn(`() => "${"a".repeat(200)}"`, { limits: { maxCodeLength: 50 } }),
+      pureParseFn(`() => "${"a".repeat(200)}"`, { limits: { maxCodeLength: 50 } }),
     ).toThrow(expect.objectContaining({ code: "INPUT_TOO_LARGE" }));
 
-    expect(() => parsePureFn(`() => 1`, { limits: { maxSteps: 0 } })).toThrow(
+    expect(() => pureParseFn(`() => 1`, { limits: { maxSteps: 0 } })).toThrow(
       expect.objectContaining({ code: "UNSAFE_CONFIG" }),
     );
 
-    expect(() => parsePureFn(`() => (((((1)))))`, { limits: { maxAstDepth: 2 } })).not.toThrow();
+    expect(() => pureParseFn(`() => (((((1)))))`, { limits: { maxAstDepth: 2 } })).not.toThrow();
 
-    expect(() => parsePureFn(`() => [[[[[1]]]]]`, { limits: { maxAstDepth: 3 } })).toThrow(
+    expect(() => pureParseFn(`() => [[[[[1]]]]]`, { limits: { maxAstDepth: 3 } })).toThrow(
       expect.objectContaining({ code: "RESOURCE_LIMIT" }),
     );
 
-    const stepLimited = parsePureFn<(nums: number[]) => number[]>(
+    const stepLimited = pureParseFn<(nums: number[]) => number[]>(
       `(nums) => nums.map((x) => x + 1)`,
       { limits: { maxSteps: 20 } },
     );
@@ -150,23 +150,23 @@ describe("parsePureFn red-team security suite", () => {
       expect.objectContaining({ code: "RESOURCE_LIMIT" }),
     );
 
-    const repeatBoom = parsePureFn<() => string>(`() => "a".repeat(100000)`);
+    const repeatBoom = pureParseFn<() => string>(`() => "a".repeat(100000)`);
     expect(() => repeatBoom()).toThrow(expect.objectContaining({ code: "RESOURCE_LIMIT" }));
 
-    const padBoom = parsePureFn<() => string>(`() => "a".padStart(100000, "b")`);
+    const padBoom = pureParseFn<() => string>(`() => "a".padStart(100000, "b")`);
     expect(() => padBoom()).toThrow(expect.objectContaining({ code: "RESOURCE_LIMIT" }));
 
-    const arrBoom = parsePureFn<() => unknown[]>(`() => Array.from({ length: 50000 })`);
+    const arrBoom = pureParseFn<() => unknown[]>(`() => Array.from({ length: 50000 })`);
     expect(() => arrBoom()).toThrow(expect.objectContaining({ code: "RESOURCE_LIMIT" }));
 
-    const concatBoom = parsePureFn<(s: string) => string>(`(s) => s + s`, {
+    const concatBoom = pureParseFn<(s: string) => string>(`(s) => s + s`, {
       limits: { maxStringLength: 10 },
     });
     expect(() => concatBoom("123456")).toThrow(expect.objectContaining({ code: "RESOURCE_LIMIT" }));
   });
 
   it("handles non-cloneable and circular inputs cleanly with PureParseError", () => {
-    const fn = parsePureFn<(x: Record<string, unknown>) => unknown>(`(x) => x.a`);
+    const fn = pureParseFn<(x: Record<string, unknown>) => unknown>(`(x) => x.a`);
 
     expect(() => fn({ a: 1, bad: () => {} })).toThrow(
       expect.objectContaining({ code: "INVALID_INPUT" }),

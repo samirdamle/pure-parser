@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { inspectPureCss, parsePureCss, parsePureStyleSheet, pureParser } from "../src";
+import { pureInspectCss, pureParseCss, pureParser, pureParseStyleSheet } from "../src";
 
 const compact = (css: string) => css.replace(/\s+/g, " ").trim();
 
-describe("parsePureCss and inspectPureCss", () => {
+describe("pureParseCss and pureInspectCss", () => {
   it("keeps safe presentation properties, colors, gradients, calc, and flex/grid rules", () => {
     const css = pureParser.css(`
       /* comment stripped */
@@ -33,24 +33,24 @@ describe("parsePureCss and inspectPureCss", () => {
   });
 
   it("prefixes kept selectors when scope is provided", () => {
-    const css = parsePureCss(`.card, p > b { color: navy; }`, { scope: ".pp-sandbox" });
+    const css = pureParseCss(`.card, p > b { color: navy; }`, { scope: ".pp-sandbox" });
     expect(compact(css)).toBe(`.pp-sandbox .card, .pp-sandbox p > b { color: navy }`);
   });
 
   it("filters class selectors using allowClasses modes", () => {
     const input = `.card { color: red; } .evil { color: blue; } .prose-lg { padding: 8px; }`;
-    expect(compact(parsePureCss(input, { allowClasses: ["card"] }))).toBe(`.card { color: red }`);
-    expect(compact(parsePureCss(input, { allowClasses: /^prose-/ }))).toBe(
+    expect(compact(pureParseCss(input, { allowClasses: ["card"] }))).toBe(`.card { color: red }`);
+    expect(compact(pureParseCss(input, { allowClasses: /^prose-/ }))).toBe(
       `.prose-lg { padding: 8px }`,
     );
-    expect(compact(parsePureCss(input, { allowClasses: (c) => c === "card" }))).toBe(
+    expect(compact(pureParseCss(input, { allowClasses: (c) => c === "card" }))).toBe(
       `.card { color: red }`,
     );
-    expect(parsePureCss(input, { allowClasses: true })).toContain(".evil");
+    expect(pureParseCss(input, { allowClasses: true })).toContain(".evil");
   });
 
   it("supports opted-in at-rules (@media, @supports, @container, @keyframes)", () => {
-    const css = parsePureCss(
+    const css = pureParseCss(
       `
       @media (min-width: 600px) {
         .card { padding: 24px; }
@@ -79,7 +79,7 @@ describe("parsePureCss and inspectPureCss", () => {
   });
 
   it("allows https urls, !important, custom properties, IDs, attributes, and globals when opted in", () => {
-    const css = parsePureCss(
+    const css = pureParseCss(
       `
       :root { --accent: teal; }
       #hero[data-theme="dark"] { color: var(--accent) !important; }
@@ -104,7 +104,7 @@ describe("parsePureCss and inspectPureCss", () => {
   });
 
   it("returns structured reports and throws UNSAFE_CSS in strict mode", () => {
-    const report = inspectPureCss(
+    const report = pureInspectCss(
       `@import url("https://evil.com"); body { color: red; } .ok { color: green; position: fixed; font-weight: bold !important; }`,
     );
     expect(report.changed).toBe(true);
@@ -121,15 +121,15 @@ describe("parsePureCss and inspectPureCss", () => {
     });
     expect(compact(report.css)).toBe(".ok { color: green; font-weight: bold }");
 
-    expect(() => parsePureCss(`.ok { color: green; position: fixed; }`, { strict: true })).toThrow(
+    expect(() => pureParseCss(`.ok { color: green; position: fixed; }`, { strict: true })).toThrow(
       expect.objectContaining({ code: "UNSAFE_CSS" }),
     );
 
-    expect(() => parsePureCss(`.ok { color: green; }`, { strict: true })).not.toThrow();
+    expect(() => pureParseCss(`.ok { color: green; }`, { strict: true })).not.toThrow();
   });
 
-  it("handles parsePureStyleSheet runtime guard and Constructable Stylesheet", () => {
-    expect(() => parsePureStyleSheet(`.a { color: red; }`)).toThrow(
+  it("handles pureParseStyleSheet runtime guard and Constructable Stylesheet", () => {
+    expect(() => pureParseStyleSheet(`.a { color: red; }`)).toThrow(
       expect.objectContaining({ code: "UNSAFE_CONFIG" }),
     );
 

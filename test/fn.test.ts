@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { PureParseError, parsePureFn, pureParser } from "../src";
+import { PureParseError, pureParseFn, pureParser } from "../src";
 
-describe("parsePureFn functional subset", () => {
+describe("pureParseFn functional subset", () => {
   it("evaluates block and concise arrow functions with comments", () => {
     const fn = pureParser.fn<(a: number, b: number) => number>(`
       // Compute doubled maximum
@@ -12,12 +12,12 @@ describe("parsePureFn functional subset", () => {
     `);
     expect(fn(3, 7)).toBe(14);
 
-    const double = parsePureFn<(x: number) => number>(`(x) => x * 2`);
+    const double = pureParseFn<(x: number) => number>(`(x) => x * 2`);
     expect(double(21)).toBe(42);
   });
 
   it("supports nested const blocks, return without value, and undefined", () => {
-    const fn = parsePureFn<(flag: boolean) => number | undefined>(
+    const fn = pureParseFn<(flag: boolean) => number | undefined>(
       `
       (flag) => {
         const base = 10;
@@ -33,15 +33,15 @@ describe("parsePureFn functional subset", () => {
     expect(fn(true)).toBe(10);
     expect(fn(false)).toBeUndefined();
 
-    const emptyReturn = parsePureFn<() => undefined>(`() => { return; }`);
+    const emptyReturn = pureParseFn<() => undefined>(`() => { return; }`);
     expect(emptyReturn()).toBeUndefined();
 
-    const noReturn = parsePureFn<() => undefined>(`() => { const x = 1; }`);
+    const noReturn = pureParseFn<() => undefined>(`() => { const x = 1; }`);
     expect(noReturn()).toBeUndefined();
   });
 
   it("supports destructuring parameters and const declarations", () => {
-    const fn = parsePureFn<
+    const fn = pureParseFn<
       (input: { user: { name: string }; scores: [number, number, number] }) => string
     >(
       `({ user: { name }, scores: [first, , third] }) => {
@@ -53,7 +53,7 @@ describe("parsePureFn functional subset", () => {
   });
 
   it("supports optional chaining, nullish coalescing, logical, unary, and binary operators", () => {
-    const fn = parsePureFn<
+    const fn = pureParseFn<
       (data: { profile?: { city?: string; tags?: string[] } } | null) => {
         city: string;
         firstTag: string | undefined;
@@ -91,7 +91,7 @@ describe("parsePureFn functional subset", () => {
   });
 
   it("supports array and object spread safely", () => {
-    const fn = parsePureFn<
+    const fn = pureParseFn<
       (a: number[], b: { x: number }) => { arr: number[]; obj: Record<string, number> }
     >(
       `(a, b) => ({
@@ -107,7 +107,7 @@ describe("parsePureFn functional subset", () => {
 
   it("supports safe array methods without mutating input", () => {
     const input = [3, 1, 4, 1, 5];
-    const fn = parsePureFn<(nums: number[]) => Record<string, unknown>>(`
+    const fn = pureParseFn<(nums: number[]) => Record<string, unknown>>(`
       (nums) => ({
         mapped: nums.map((n) => n * 2),
         filtered: nums.filter((n) => n >= 3),
@@ -170,7 +170,7 @@ describe("parsePureFn functional subset", () => {
   });
 
   it("supports safe string and number methods", () => {
-    const fn = parsePureFn<(s: string, n: number) => Record<string, unknown>>(`
+    const fn = pureParseFn<(s: string, n: number) => Record<string, unknown>>(`
       (s, n) => ({
         lower: s.toLowerCase(),
         upper: s.toUpperCase(),
@@ -231,7 +231,7 @@ describe("parsePureFn functional subset", () => {
   });
 
   it("supports safe static namespaces (Math, Number, String, Boolean, Array, Object, JSON)", () => {
-    const fn = parsePureFn<() => Record<string, unknown>>(`
+    const fn = pureParseFn<() => Record<string, unknown>>(`
       () => ({
         pi: Math.PI,
         abs: Math.abs(-5),
@@ -296,15 +296,15 @@ describe("parsePureFn functional subset", () => {
   });
 
   it("allows Math.random only when allowRandom is true", () => {
-    expect(() => parsePureFn(`() => Math.random()`)).toThrow(PureParseError);
-    const fn = parsePureFn<() => number>(`() => Math.random()`, { allowRandom: true });
+    expect(() => pureParseFn(`() => Math.random()`)).toThrow(PureParseError);
+    const fn = pureParseFn<() => number>(`() => Math.random()`, { allowRandom: true });
     const value = fn();
     expect(value).toBeGreaterThanOrEqual(0);
     expect(value).toBeLessThan(1);
   });
 
   it("supports optional validateArgs and validateResult hooks", () => {
-    const fn = parsePureFn<(x: number) => number>(`(x) => x * 2`, {
+    const fn = pureParseFn<(x: number) => number>(`(x) => x * 2`, {
       validateArgs(args) {
         if (typeof args[0] !== "number") {
           throw new Error("x must be number");
@@ -326,15 +326,15 @@ describe("parsePureFn functional subset", () => {
   });
 
   it("validates non-string input, empty input, syntax errors, and multiple statements", () => {
-    expect(() => parsePureFn(123 as unknown as string)).toThrow(
+    expect(() => pureParseFn(123 as unknown as string)).toThrow(
       expect.objectContaining({ code: "INVALID_INPUT" }),
     );
-    expect(() => parsePureFn("   ")).toThrow(expect.objectContaining({ code: "SYNTAX_ERROR" }));
-    expect(() => parsePureFn("() => {")).toThrow(expect.objectContaining({ code: "SYNTAX_ERROR" }));
-    expect(() => parsePureFn("() => 1; () => 2")).toThrow(
+    expect(() => pureParseFn("   ")).toThrow(expect.objectContaining({ code: "SYNTAX_ERROR" }));
+    expect(() => pureParseFn("() => {")).toThrow(expect.objectContaining({ code: "SYNTAX_ERROR" }));
+    expect(() => pureParseFn("() => 1; () => 2")).toThrow(
       expect.objectContaining({ code: "SYNTAX_ERROR" }),
     );
-    expect(() => parsePureFn("const x = 1;")).toThrow(
+    expect(() => pureParseFn("const x = 1;")).toThrow(
       expect.objectContaining({ code: "DISALLOWED_SYNTAX" }),
     );
   });

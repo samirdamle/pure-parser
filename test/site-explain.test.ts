@@ -7,7 +7,7 @@ import {
   type SnippetState,
 } from "../site/src/explain";
 import { CSS_PRESETS, FN_PRESETS, HTML_PRESETS, UI_PRESETS } from "../site/src/presets";
-import { inspectPureCss, inspectPureFn, inspectPureHtml, PureParseError } from "../src/index";
+import { PureParseError, pureInspectCss, pureInspectFn, pureInspectHtml } from "../src/index";
 
 function makeSnippetState(overrides: Partial<SnippetState> = {}): SnippetState {
   return {
@@ -47,7 +47,7 @@ function makeSnippetState(overrides: Partial<SnippetState> = {}): SnippetState {
 
 describe("explainHtmlReport", () => {
   it("returns empty array when nothing was removed", () => {
-    const report = inspectPureHtml("<p><strong>All clean</strong></p>");
+    const report = pureInspectHtml("<p><strong>All clean</strong></p>");
     expect(explainHtmlReport(report)).toEqual([]);
   });
 
@@ -112,7 +112,7 @@ describe("explainHtmlReport", () => {
 
   it("explains all real HTML attack presets cleanly", () => {
     for (const preset of HTML_PRESETS) {
-      const report = inspectPureHtml(preset.html, {
+      const report = pureInspectHtml(preset.html, {
         allowLinks: preset.allowLinks ?? true,
         allowClasses: preset.allowClasses
           ? preset.allowClasses.split(",").map((c) => c.trim())
@@ -176,7 +176,7 @@ describe("explainCssReport", () => {
   it("explains the real CSS attack preset with non-empty reasons", () => {
     const attack = CSS_PRESETS.find((p) => p.kind === "attack");
     expect(attack).toBeDefined();
-    const report = inspectPureCss(attack!.css, { scope: attack!.scope });
+    const report = pureInspectCss(attack!.css, { scope: attack!.scope });
     const notes = explainCssReport(report);
     expect(notes.length).toBeGreaterThanOrEqual(5);
     expect(notes.some((n) => n.item === "@import")).toBe(true);
@@ -256,10 +256,10 @@ describe("explainError", () => {
   it("parses all safe presets and rejects all attack JS presets", () => {
     for (const preset of FN_PRESETS) {
       if (preset.kind === "safe") {
-        const report = inspectPureFn(preset.code);
+        const report = pureInspectFn(preset.code);
         expect(report.nodeCount).toBeGreaterThan(0);
       } else {
-        expect(() => inspectPureFn(preset.code)).toThrow(PureParseError);
+        expect(() => pureInspectFn(preset.code)).toThrow(PureParseError);
       }
     }
     expect(UI_PRESETS.length).toBeGreaterThanOrEqual(2);
@@ -278,7 +278,7 @@ describe("buildCodeSnippet", () => {
         },
       }),
     );
-    expect(snippet).toContain('import { parsePureFn } from "@samirdamle/pure-parser/fn";');
+    expect(snippet).toContain('import { pureParseFn } from "@samirdamle/pure-parser/fn";');
     expect(snippet).toContain("allowRandom: true,");
     expect(snippet).toContain("const result = fn(1, 2);");
     expect(snippet).toContain("\\`hi");
@@ -305,7 +305,7 @@ describe("buildCodeSnippet", () => {
         },
       }),
     );
-    expect(html).toContain('import { parsePureHtml } from "@samirdamle/pure-parser/html";');
+    expect(html).toContain('import { pureParseHtml } from "@samirdamle/pure-parser/html";');
     expect(html).toContain("allowLinks: true,");
     expect(html).toContain('allowClasses: ["card","title"],');
     expect(html).toContain("allowProtocolRelative: true,");
@@ -325,7 +325,7 @@ describe("buildCodeSnippet", () => {
         },
       }),
     );
-    expect(css).toContain('import { parsePureCss } from "@samirdamle/pure-parser/css";');
+    expect(css).toContain('import { pureParseCss } from "@samirdamle/pure-parser/css";');
     expect(css).toContain('scope: ".pp-card",');
     expect(css).toContain('allowAtRules: ["media"],');
     expect(css).toContain("allowUrls: true,");
@@ -346,7 +346,7 @@ describe("buildCodeSnippet", () => {
         },
       }),
     );
-    expect(ui).toContain('import { parsePureUi } from "@samirdamle/pure-parser";');
+    expect(ui).toContain('import { pureParseUi } from "@samirdamle/pure-parser";');
     expect(ui).toContain('allowClasses: ["card","badge"],');
     expect(ui).toContain('scope: ".pp-demo",');
   });

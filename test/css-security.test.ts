@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { inspectPureCss, PureParseError, parsePureCss } from "../src";
+import { PureParseError, pureInspectCss, pureParseCss } from "../src";
 
 const compact = (css: string) => css.replace(/\s+/g, " ").trim();
 
-describe("parsePureCss red-team security suite", () => {
+describe("pureParseCss red-team security suite", () => {
   it("blocks @import, @charset, @namespace, and @font-face", () => {
     const css = `
       @charset "UTF-8";
@@ -12,15 +12,15 @@ describe("parsePureCss red-team security suite", () => {
       @font-face { font-family: x; src: url("https://attacker.com/track.woff2"); }
       .ok { color: black; }
     `;
-    const report = inspectPureCss(css);
+    const report = pureInspectCss(css);
     expect(report.removedAtRules).toEqual(["@charset", "@namespace", "@import", "@font-face"]);
     expect(compact(report.css)).toBe(".ok { color: black }");
 
     expect(() =>
-      parsePureCss(`.a { color: red; }`, { allowAtRules: ["import" as "media"] }),
+      pureParseCss(`.a { color: red; }`, { allowAtRules: ["import" as "media"] }),
     ).toThrow(expect.objectContaining({ code: "UNSAFE_CONFIG" }));
     expect(() =>
-      parsePureCss(`.a { color: red; }`, { allowAtRules: ["font-face" as "media"] }),
+      pureParseCss(`.a { color: red; }`, { allowAtRules: ["font-face" as "media"] }),
     ).toThrow(expect.objectContaining({ code: "UNSAFE_CONFIG" }));
   });
 
@@ -39,7 +39,7 @@ describe("parsePureCss red-team security suite", () => {
       .a:is(body, #id) { color: red; }
       .ok:where(.nested, span) { color: green; }
     `;
-    const report = inspectPureCss(css);
+    const report = pureInspectCss(css);
     expect(compact(report.css)).toBe(".ok:where(.nested, span) { color: green }");
     expect(report.removedSelectors.length).toBe(11);
   });
@@ -64,7 +64,7 @@ describe("parsePureCss red-team security suite", () => {
         font-weight: bold;
       }
     `;
-    const report = inspectPureCss(css);
+    const report = pureInspectCss(css);
     expect(compact(report.css)).toBe(".overlay { font-weight: bold }");
   });
 
@@ -78,10 +78,10 @@ describe("parsePureCss red-team security suite", () => {
         padding: env(safe-area-inset-top);
       }
     `;
-    const out = parsePureCss(css);
+    const out = pureParseCss(css);
     expect(out).toBe("");
 
-    const badSchemes = parsePureCss(
+    const badSchemes = pureParseCss(
       `
       .j { background: url("javascript:alert(1)"); }
       .d { background: url("data:image/svg+xml,<svg/>"); }
@@ -93,65 +93,76 @@ describe("parsePureCss red-team security suite", () => {
     expect(badSchemes).toBe("");
 
     expect(() =>
-      parsePureCss(`.a { background: url("https://evil.com/x.png"; }`, { allowUrls: true }),
+      pureParseCss(`.a { background: url("https://evil.com/x.png"; }`, { allowUrls: true }),
     ).toThrow(expect.objectContaining({ code: "SYNTAX_ERROR" }));
 
-    expect(() => parsePureCss(`.a { color: red; }`, { allowedSchemes: ["javascript"] })).toThrow(
+    expect(() => pureParseCss(`.a { color: red; }`, { allowedSchemes: ["javascript"] })).toThrow(
       expect.objectContaining({ code: "UNSAFE_CONFIG" }),
     );
   });
 
   it("blocks malicious at-rule params and invalid scopes", () => {
-    const out = parsePureCss(`@media (min-width: env(x)) { .a { color: red; } }`, {
+    const out = pureParseCss(`@media (min-width: env(x)) { .a { color: red; } }`, {
       allowAtRules: ["media"],
     });
     expect(out).toBe("");
 
-    expect(() => parsePureCss(`.a { color: red; }`, { scope: "" })).toThrow(
+    expect(() => pureParseCss(`.a { color: red; }`, { scope: "" })).toThrow(
       expect.objectContaining({ code: "UNSAFE_CONFIG" }),
     );
-    expect(() => parsePureCss(`.a { color: red; }`, { scope: ".a, body" })).toThrow(
+    expect(() => pureParseCss(`.a { color: red; }`, { scope: ".a, body" })).toThrow(
       expect.objectContaining({ code: "UNSAFE_CONFIG" }),
     );
-    expect(() => parsePureCss(`.a { color: red; }`, { scope: ".a { }" })).toThrow(
+    expect(() => pureParseCss(`.a { color: red; }`, { scope: ".a { }" })).toThrow(
       expect.objectContaining({ code: "UNSAFE_CONFIG" }),
     );
-    expect(() => parsePureCss(`.a { color: red; }`, { scope: "* > .a" })).toThrow(
+    expect(() => pureParseCss(`.a { color: red; }`, { scope: "* > .a" })).toThrow(
       expect.objectContaining({ code: "UNSAFE_CONFIG" }),
     );
   });
 
   it("enforces DoS resource limits and input validation", () => {
-    expect(() => parsePureCss(123 as unknown as string)).toThrow(
+    expect(() => pureParseCss(123 as unknown as string)).toThrow(
       expect.objectContaining({ code: "INVALID_INPUT" }),
     );
-    expect(() => parsePureCss(`.a { color: red; }`, { limits: { maxRules: 0 } })).toThrow(
+    expect(() => pureParseCss(`.a { color: red; }`, { limits: { maxRules: 0 } })).toThrow(
       expect.objectContaining({ code: "UNSAFE_CONFIG" }),
     );
     expect(() =>
-      parsePureCss(`.a { color: ${"red ".repeat(100)}; }`, { limits: { maxCodeLength: 20 } }),
+      pureParseCss(`.a { color: ${"red ".repeat(100)}; }`, { limits: { maxCodeLength: 20 } }),
     ).toThrow(expect.objectContaining({ code: "INPUT_TOO_LARGE" }));
-    expect(() => parsePureCss(`.a { color: red`, { limits: { maxCodeLength: 100 } })).toThrow(
+    expect(() => pureParseCss(`.a { color: red`, { limits: { maxCodeLength: 100 } })).toThrow(
       expect.objectContaining({ code: "SYNTAX_ERROR" }),
     );
     expect(() =>
-      parsePureCss(`.a { color: red; } .b { color: blue; }`, { limits: { maxRules: 1 } }),
+      pureParseCss(`.a { color: red; } .b { color: blue; }`, { limits: { maxRules: 1 } }),
     ).toThrow(expect.objectContaining({ code: "RESOURCE_LIMIT" }));
     expect(() =>
-      parsePureCss(`.a { color: red; padding: 1px; }`, { limits: { maxDeclarations: 1 } }),
+      pureParseCss(`.a { color: red; padding: 1px; }`, { limits: { maxDeclarations: 1 } }),
     ).toThrow(expect.objectContaining({ code: "RESOURCE_LIMIT" }));
     expect(() =>
-      parsePureCss(`.${"a".repeat(50)} { color: red; }`, { limits: { maxSelectorLength: 20 } }),
+      pureParseCss(`.${"a".repeat(50)} { color: red; }`, { limits: { maxSelectorLength: 20 } }),
     ).toThrow(expect.objectContaining({ code: "RESOURCE_LIMIT" }));
     expect(() =>
-      parsePureCss(`.a { font-family: ${"a".repeat(50)}; }`, { limits: { maxValueLength: 20 } }),
+      pureParseCss(`.a { font-family: ${"a".repeat(50)}; }`, { limits: { maxValueLength: 20 } }),
     ).toThrow(expect.objectContaining({ code: "RESOURCE_LIMIT" }));
     expect(() =>
-      parsePureCss(`@media (min-width: 1px) { @media (min-width: 2px) { .a { color: red; } } }`, {
+      pureParseCss(`@media (min-width: 1px) { @media (min-width: 2px) { .a { color: red; } } }`, {
         allowAtRules: ["media"],
         limits: { maxNestingDepth: 1 },
       }),
     ).toThrow(expect.objectContaining({ code: "RESOURCE_LIMIT" }));
     expect(PureParseError).toBeDefined();
+  });
+
+  it("validates scope selectors in linear time without ReDoS", () => {
+    expect(pureParseCss(`.btn { color: green; }`, { scope: "div.card .inner" })).toContain(
+      "div.card .inner .btn",
+    );
+    const start = performance.now();
+    expect(() =>
+      pureParseCss(`.btn { color: green; }`, { scope: `${"-".repeat(50_000)}!` }),
+    ).toThrow(expect.objectContaining({ code: "UNSAFE_CONFIG" }));
+    expect(performance.now() - start).toBeLessThan(100);
   });
 });

@@ -21,7 +21,7 @@
 - **Hardened HTML sanitizer:** Blocks protocol-relative URLs, adds `rel="noopener noreferrer nofollow"` to links, strips `class` by default, and rejects unsafe tag overrides.
 - **Accurate `strict` mode:** Uses `htmlparser2` policy inspection to avoid false positives on benign formatting (`<br/>`, `&amp;`, uppercase tags, single quotes).
 - **Decoupled entry points:** `@samirdamle/pure-parser/html` does not import `acorn` or `postcss`. `@samirdamle/pure-parser/css` does not import `acorn` or `sanitize-html`.
-- **Safe CSS stylesheet parser:** Strips `@import`, `@font-face`, `url()`, `!important`, attribute/ID/global selectors, CSS hex escapes, and UI-redressing properties by default, with container `scope` prefixing and `parsePureStyleSheet`.
+- **Safe CSS stylesheet parser:** Strips `@import`, `@font-face`, `url()`, `!important`, attribute/ID/global selectors, CSS hex escapes, and UI-redressing properties by default, with container `scope` prefixing and `pureParseStyleSheet`.
 
 ## Requirements
 
@@ -37,19 +37,19 @@ npm install @samirdamle/pure-parser
 
 | Import Path | Main Exports | Runtime | Isolated Dependencies | CJS Size |
 |---|---|---|---|---|
-| `@samirdamle/pure-parser` | `pureParser`, `parsePureUi`, `inspectPureUi`, all helpers | Node 22+ (core `/fn` universal) | `acorn`, `htmlparser2`, `postcss`, `sanitize-html` | ~99 KB |
-| `@samirdamle/pure-parser/fn` | `parsePureFn`, `compilePureFn`, `inspectPureFn`, `createPureFnCache` | Node, Browser, Edge (no `unsafe-eval`) | `acorn` only | ~66 KB |
-| `@samirdamle/pure-parser/html` | `parsePureHtml`, `inspectPureHtml`, `PRESENTATION_TAGS` | Node / bundlers | `htmlparser2`, `sanitize-html` (no `acorn`/`postcss`) | ~11 KB |
-| `@samirdamle/pure-parser/css` | `parsePureCss`, `inspectPureCss`, `parsePureStyleSheet` | Node / Browser / bundlers | `postcss` only (no `acorn`/`sanitize-html`) | ~23 KB |
+| `@samirdamle/pure-parser` | `pureParser`, `pureParseUi`, `safePureParseUi`, `pureInspectUi`, all helpers | Node 22+ (core `/fn` universal) | `acorn`, `htmlparser2`, `postcss`, `sanitize-html` | ~105 KB |
+| `@samirdamle/pure-parser/fn` | `pureParseFn`, `safePureParseFn`, `pureCompileFn`, `safePureCompileFn`, `pureInspectFn`, `createPureFnCache`, `PureParseError` | Node, Browser, Edge (no `unsafe-eval`) | `acorn` only | ~69 KB |
+| `@samirdamle/pure-parser/html` | `pureParseHtml`, `safePureParseHtml`, `pureInspectHtml`, `HTML_POLICY_PRESETS`, `createHtmlPolicy`, `PureParseError` | Node / bundlers | `htmlparser2`, `sanitize-html` (no `acorn`/`postcss`) | ~13 KB |
+| `@samirdamle/pure-parser/css` | `pureParseCss`, `safePureParseCss`, `pureInspectCss`, `pureParseStyleSheet`, `CSS_POLICY_PRESETS`, `createCssPolicy`, `PureParseError` | Node / Browser / bundlers | `postcss` only (no `acorn`/`sanitize-html`) | ~24 KB |
 
 ## Usage
 
-### Pure JavaScript Functions (`parsePureFn`)
+### Pure JavaScript Functions (`pureParseFn`)
 
 ```ts
-import { pureParser, parsePureFn } from "@samirdamle/pure-parser";
+import { pureParser, pureParseFn } from "@samirdamle/pure-parser";
 // Or tree-shakeable entry point:
-// import { parsePureFn } from "@samirdamle/pure-parser/fn";
+// import { pureParseFn } from "@samirdamle/pure-parser/fn";
 
 const discount = pureParser.fn<(price: number, isVip: boolean) => number>(
   `(price, isVip) => {
@@ -62,7 +62,7 @@ discount(100, true); // 80
 
 // Safe pure JS features: optional chaining, nullish coalescing, spread, destructuring,
 // default parameters, rest bindings, and non-mutating Array, String, Number, Math, Object, and JSON helpers.
-const total = parsePureFn<
+const total = pureParseFn<
   (order?: { items?: Array<{ price: number; active: boolean }> }) => number
 >(
   `(order = { items: [] }) =>
@@ -78,13 +78,13 @@ const report = pureParser.inspectFn(
 // report => { params: ["price", "tax"], usedNamespaces: ["Math"], usedMethods: ["Math.round"], usesRandom: false, ... }
 ```
 
-Reuse validated ASTs across repeated calls with `compilePureFn` and a bounded LRU cache:
+Reuse validated ASTs across repeated calls with `pureCompileFn` and a bounded LRU cache:
 
 ```ts
-import { compilePureFn, createPureFnCache } from "@samirdamle/pure-parser/fn";
+import { pureCompileFn, createPureFnCache } from "@samirdamle/pure-parser/fn";
 
 const cache = createPureFnCache({ maxEntries: 128 });
-const compiled = compilePureFn<(x: number) => number>(`(x) => x * 2`, { cache });
+const compiled = pureCompileFn<(x: number) => number>(`(x) => x * 2`, { cache });
 compiled.fn(21); // 42
 compiled.report.params; // ["x"]
 ```
@@ -111,25 +111,25 @@ compiled.report.params; // ["x"]
 | `maxStringLength` | `50_000` |
 | `maxObjectKeys` | `1_000` |
 
-### Presentation-Only HTML (`parsePureHtml` / `inspectPureHtml`)
+### Presentation-Only HTML (`pureParseHtml` / `pureInspectHtml`)
 
 ```ts
-import { inspectPureHtml, parsePureHtml } from "@samirdamle/pure-parser";
+import { pureInspectHtml, pureParseHtml } from "@samirdamle/pure-parser";
 // Or decoupled entry point:
-// import { parsePureHtml, inspectPureHtml } from "@samirdamle/pure-parser/html";
+// import { pureParseHtml, pureInspectHtml } from "@samirdamle/pure-parser/html";
 
-const clean = parsePureHtml(
+const clean = pureParseHtml(
   `<div class="fixed inset-0"><p onclick="alert(1)">Hello <b>world</b></p><script>evil()</script></div>`
 );
 // => '<div><p>Hello <b>world</b></p></div>'
 
-const withLinks = parsePureHtml(
+const withLinks = pureParseHtml(
   `<p class="prose"><a href="https://example.com" target="_blank">Read more</a></p>`,
   { allowLinks: true, allowClasses: ["prose"] }
 );
 // => '<p class="prose"><a href="https://example.com" rel="noopener noreferrer nofollow">Read more</a></p>'
 
-const report = inspectPureHtml(`<p>a & b</p><script>evil()</script>`);
+const report = pureInspectHtml(`<p>a & b</p><script>evil()</script>`);
 // report.removedTags => ["script"]
 // report.changed => true
 ```
@@ -147,29 +147,29 @@ const report = inspectPureHtml(`<p>a & b</p><script>evil()</script>`);
 | `maxLength` | `200_000` | Maximum input HTML length |
 | `strict` | `false` | Throw `PureParseError` (`code: "UNSAFE_HTML"`) on policy violations |
 
-### Presentation-Only CSS (`parsePureCss` / `inspectPureCss` / `parsePureStyleSheet`)
+### Presentation-Only CSS (`pureParseCss` / `pureInspectCss` / `pureParseStyleSheet`)
 
 ```ts
-import { inspectPureCss, parsePureCss } from "@samirdamle/pure-parser/css";
+import { pureInspectCss, pureParseCss } from "@samirdamle/pure-parser/css";
 
-const safeCss = parsePureCss(
+const safeCss = pureParseCss(
   `@import url("https://evil.com/x.css"); body { color: red; } .card { padding: 16px; position: fixed; }`,
   { scope: ".pp-root" },
 );
 // => '.pp-root .card {\n    padding: 16px\n}'
 
-const cssReport = inspectPureCss(`.card { color: red; position: fixed; }`);
+const cssReport = pureInspectCss(`.card { color: red; position: fixed; }`);
 // cssReport.removedProperties => [{ selector: ".card", property: "position", reason: "disallowed property" }]
 ```
 
 See [ADR 0003](./docs/adr/0003-pure-css-parser-and-sanitizer.md) for the full CSS security policy, defaults, and resource limits.
 
-### Combined UI Bundles (`parsePureUi` / `inspectPureUi`)
+### Combined UI Bundles (`pureParseUi` / `pureInspectUi`)
 
 ```ts
-import { inspectPureUi, parsePureUi } from "@samirdamle/pure-parser";
+import { pureInspectUi, pureParseUi } from "@samirdamle/pure-parser";
 
-const ui = parsePureUi<(price: number) => number>(
+const ui = pureParseUi<(price: number) => number>(
   {
     html: `<div class="card evil"><p onclick="alert(1)">Price</p></div>`,
     css: `.card { padding: 16px; position: fixed; } .evil { color: red; }`,
@@ -178,14 +178,44 @@ const ui = parsePureUi<(price: number) => number>(
   { allowClasses: ["card"], scope: ".pp-widget" },
 );
 
-const report = inspectPureUi({ html: `<p>Hi</p>`, css: `.card { color: red; }` });
+const report = pureInspectUi({ html: `<p>Hi</p>`, css: `.card { color: red; }` });
 ```
 
-See [examples/pure-parser-llm-guardrail.ts](./examples/pure-parser-llm-guardrail.ts) for a complete LLM guardrail pipeline combining `compilePureFn`, `createPureFnCache`, runtime input/output validation (`validateArgs`/`validateResult`), and `inspectPureUi`.
+See [examples/pure-parser-llm-guardrail.ts](./examples/pure-parser-llm-guardrail.ts) for an LLM guardrail pipeline, [examples/pure-parser-react-ssr.ts](./examples/pure-parser-react-ssr.ts) for React/Next.js SSR cards, and [examples/pure-parser-edge-worker.ts](./examples/pure-parser-edge-worker.ts) for Edge/Cloudflare Workers.
+
+### Non-Throwing Helpers (`safePureParse*`)
+
+Every parser exposes a non-throwing variant returning `PureParseResult<T>` (`{ ok: true; value: T } | { ok: false; error: PureParseError }`):
+
+```ts
+import { safePureParseFn } from "@samirdamle/pure-parser/fn";
+
+const res = safePureParseFn<(x: number) => number>(`(x) => x * 2`);
+if (res.ok) {
+  res.value(21); // 42
+} else {
+  console.error(res.error.code, res.error.message);
+}
+```
+
+### Named Policy Presets
+
+Use ready-made immutable presets instead of hand-writing allowlists:
+
+```ts
+import { createHtmlPolicy, HTML_POLICY_PRESETS, pureParseHtml } from "@samirdamle/pure-parser/html";
+import { CSS_POLICY_PRESETS, createCssPolicy, pureParseCss } from "@samirdamle/pure-parser/css";
+
+const md = pureParseHtml(`<a href="https://example.com">Docs</a>`, HTML_POLICY_PRESETS.markdown);
+const cardHtml = pureParseHtml(`<div class="card fixed inset-0">Hi</div>`, createHtmlPolicy("card", { strict: false }));
+const cardCss = pureParseCss(`.card { padding: 16px; position: fixed; }`, createCssPolicy("card", { scope: ".widget" }));
+```
+
+HTML presets: `strict`, `markdown`, `card`, `email`. CSS presets: `strict`, `card`, `email`.
 
 ## Error Handling
 
-All validation, policy, syntax, and limit failures throw `PureParseError` with:
+All validation, policy, syntax, and limit failures throw `PureParseError` (exported from the root package and all `/fn`, `/html`, and `/css` subpaths) with:
 - `code`: structured `PureParseErrorCode` (`INVALID_INPUT`, `INPUT_TOO_LARGE`, `SYNTAX_ERROR`, `DISALLOWED_SYNTAX`, `DISALLOWED_IDENTIFIER`, `DISALLOWED_PROPERTY`, `DISALLOWED_CALL`, `DISALLOWED_GLOBAL`, `RESOURCE_LIMIT`, `VALIDATION_ERROR`, `UNSAFE_CONFIG`, `UNSAFE_HTML`, `UNSAFE_CSS`)
 - `loc`: optional `{ line, column }` for JS syntax and validation errors
 
@@ -208,7 +238,7 @@ See [ADR 0001](./docs/adr/0001-pure-ast-interpreter-and-hardened-html-sanitizer.
 2. Replace `let`/`var` inside parsed functions with `const`.
 3. Pass `{ allowRandom: true }` if you require `Math.random()`.
 4. Remove `Object.assign`, `Object.defineProperty`, `Object.getOwnPropertyDescriptor`, `Object.getPrototypeOf`, and `Object.setPrototypeOf` from parsed functions.
-5. Pass `allowClasses` explicitly to `parsePureHtml` if you need CSS classes preserved.
+5. Pass `allowClasses` explicitly to `pureParseHtml` if you need CSS classes preserved.
 6. Pass `{ allowUnsafeTags: true }` only if you intentionally allow inherently unsafe tags.
 
 ## Development
