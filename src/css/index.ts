@@ -1,5 +1,5 @@
 import postcss, { type AtRule, type ChildNode, type Container, type Rule } from "postcss";
-import { PureParseError } from "../errors";
+import { PureParseError, type PureParseResult, runSafe } from "../errors";
 import {
   buildCssClassPredicate,
   type CssClassAllowlist,
@@ -336,6 +336,13 @@ export function parsePureCss(dirtyCss: string, options: PureCssOptions = {}): st
     );
   }
   return report.css;
+}
+
+export function safeParsePureCss(
+  dirtyCss: string,
+  options: PureCssOptions = {},
+): PureParseResult<string> {
+  return runSafe(() => parsePureCss(dirtyCss, options));
 }
 
 export function parsePureStyleSheet(dirtyCss: string, options: PureCssOptions = {}): CSSStyleSheet {
