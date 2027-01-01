@@ -1,6 +1,6 @@
 import { Parser } from "htmlparser2";
 import sanitizeHtml from "sanitize-html";
-import { PureParseError } from "./errors";
+import { PureParseError, type PureParseResult, runSafe } from "./errors";
 
 export type ClassAllowlist =
   boolean | readonly string[] | RegExp | ((className: string, tag: string) => boolean);
@@ -433,4 +433,62 @@ export function parsePureHtml(dirtyHtml: string, options: PureHtmlOptions = {}):
     );
   }
   return report.html;
+}
+
+export function safeParsePureHtml(
+  dirtyHtml: string,
+  options: PureHtmlOptions = {},
+): PureParseResult<string> {
+  return runSafe(() => parsePureHtml(dirtyHtml, options));
+}
+
+export type HtmlPolicyPresetName = "strict" | "markdown" | "card" | "email";
+
+const CARD_SAFE_CLASSES = [
+  "card",
+  "badge",
+  "title",
+  "body",
+  "muted",
+  "button",
+  "grid",
+  "stack",
+] as const;
+
+export const HTML_POLICY_PRESETS: Readonly<
+  Record<HtmlPolicyPresetName, Readonly<PureHtmlOptions>>
+> = Object.freeze({
+  strict: Object.freeze({
+    allowLinks: false,
+    allowClasses: false,
+    strict: true,
+  }),
+  markdown: Object.freeze({
+    allowLinks: true,
+    allowClasses: false,
+    allowProtocolRelative: false,
+    allowedSchemes: ["https", "mailto"],
+  }),
+  card: Object.freeze({
+    allowLinks: true,
+    allowClasses: CARD_SAFE_CLASSES,
+    allowProtocolRelative: false,
+    allowedSchemes: ["https", "mailto"],
+  }),
+  email: Object.freeze({
+    allowLinks: true,
+    allowClasses: false,
+    allowProtocolRelative: false,
+    allowedSchemes: ["https", "mailto"],
+  }),
+});
+
+export function createHtmlPolicy(
+  preset: HtmlPolicyPresetName,
+  overrides: PureHtmlOptions = {},
+): PureHtmlOptions {
+  return {
+    ...HTML_POLICY_PRESETS[preset],
+    ...overrides,
+  };
 }

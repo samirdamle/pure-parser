@@ -1,5 +1,5 @@
 import postcss, { type AtRule, type ChildNode, type Container, type Rule } from "postcss";
-import { PureParseError } from "../errors";
+import { PureParseError, type PureParseResult, runSafe } from "../errors";
 import {
   buildCssClassPredicate,
   type CssClassAllowlist,
@@ -338,6 +338,13 @@ export function parsePureCss(dirtyCss: string, options: PureCssOptions = {}): st
   return report.css;
 }
 
+export function safeParsePureCss(
+  dirtyCss: string,
+  options: PureCssOptions = {},
+): PureParseResult<string> {
+  return runSafe(() => parsePureCss(dirtyCss, options));
+}
+
 export function parsePureStyleSheet(dirtyCss: string, options: PureCssOptions = {}): CSSStyleSheet {
   const safeCss = parsePureCss(dirtyCss, options);
   if (
@@ -349,4 +356,55 @@ export function parsePureStyleSheet(dirtyCss: string, options: PureCssOptions = 
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(safeCss);
   return sheet;
+}
+
+export type CssPolicyPresetName = "strict" | "card" | "email";
+
+const CARD_SAFE_CLASSES = [
+  "card",
+  "badge",
+  "title",
+  "body",
+  "muted",
+  "button",
+  "grid",
+  "stack",
+] as const;
+
+export const CSS_POLICY_PRESETS: Readonly<Record<CssPolicyPresetName, Readonly<PureCssOptions>>> =
+  Object.freeze({
+    strict: Object.freeze({
+      strict: true,
+      allowUrls: false,
+      allowImportant: false,
+      allowCustomProperties: false,
+      allowAtRules: [],
+    }),
+    card: Object.freeze({
+      scope: ".pp-card",
+      allowUrls: false,
+      allowImportant: false,
+      allowCustomProperties: false,
+      allowAtRules: ["media"] as PureCssAtRule[],
+      allowClasses: CARD_SAFE_CLASSES,
+    }),
+    email: Object.freeze({
+      allowUrls: false,
+      allowImportant: false,
+      allowCustomProperties: false,
+      allowAtRules: [],
+      allowGlobalSelectors: false,
+      allowIdSelectors: false,
+      allowAttributeSelectors: false,
+    }),
+  });
+
+export function createCssPolicy(
+  preset: CssPolicyPresetName,
+  overrides: PureCssOptions = {},
+): PureCssOptions {
+  return {
+    ...CSS_POLICY_PRESETS[preset],
+    ...overrides,
+  };
 }

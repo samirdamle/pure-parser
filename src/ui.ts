@@ -1,4 +1,5 @@
 import { inspectPureCss, type PureCssOptions, type PureCssReport, parsePureCss } from "./css/index";
+import { type PureParseResult, runSafe } from "./errors";
 import { inspectPureFn, type PureFnOptions, type PureFnReport, parsePureFn } from "./fn/index";
 import { inspectPureHtml, type PureHtmlOptions, type PureHtmlReport, parsePureHtml } from "./html";
 
@@ -83,4 +84,13 @@ export function parsePureUi<
   const fn = input.fn !== undefined ? parsePureFn<T>(input.fn, options.fn) : undefined;
 
   return { html, css, fn };
+}
+
+export function safeParsePureUi<
+  T extends (...args: never[]) => unknown = (...args: never[]) => unknown,
+>(
+  input: PureUiInput,
+  options: PureUiOptions<Parameters<T>, ReturnType<T>> = {},
+): PureParseResult<PureUiResult<T>> {
+  return runSafe(() => parsePureUi<T>(input, options));
 }
