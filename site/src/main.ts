@@ -43,6 +43,7 @@ function createInitialState() {
       code: fnFirst.code,
       args: fnFirst.args,
       allowRandom: false,
+      maxCodeLength: "10000",
     },
     html: {
       input: htmlFirst.html,
@@ -50,6 +51,7 @@ function createInitialState() {
       allowClasses: htmlFirst.allowClasses ?? "card",
       allowProtocolRelative: false,
       strict: false,
+      maxLength: "200000",
     },
     css: {
       input: cssFirst.css,
@@ -59,6 +61,7 @@ function createInitialState() {
       allowCustomProperties: false,
       allowMedia: false,
       strict: false,
+      maxCodeLength: "50000",
     },
     ui: {
       html: uiFirst.html,
@@ -247,12 +250,50 @@ function renderFriendlyErrorBox(err: unknown): string {
   `;
 }
 
+function parseMaxLength(raw: string): number | undefined {
+  const num = Number(raw.trim());
+  return raw.trim() && Number.isInteger(num) && num > 0 ? num : undefined;
+}
+
+function getActivePresetKind(): "safe" | "attack" | null {
+  if (state.tab === "html") {
+    return HTML_PRESETS.find((p) => p.id === state.activePresets.html)?.kind ?? null;
+  }
+  if (state.tab === "fn") {
+    return FN_PRESETS.find((p) => p.id === state.activePresets.fn)?.kind ?? null;
+  }
+  if (state.tab === "css") {
+    return CSS_PRESETS.find((p) => p.id === state.activePresets.css)?.kind ?? null;
+  }
+  return UI_PRESETS.find((p) => p.id === state.activePresets.ui)?.kind ?? null;
+}
+
+function renderInputKindBadge(): string {
+  const kind = getActivePresetKind();
+  if (kind === "attack") {
+    return `<span class="badge danger" id="input-kind-badge">⚠ Risky</span>`;
+  }
+  if (kind === "safe") {
+    return `<span class="badge ok" id="input-kind-badge">✓ Safe</span>`;
+  }
+  return `<span id="input-kind-badge"></span>`;
+}
+
+function syncInputKindBadge(): void {
+  const el = document.getElementById("input-kind-badge");
+  if (el) {
+    el.outerHTML = renderInputKindBadge();
+  }
+}
+
 function renderFnOutput(): string {
   const t0 = performance.now();
   try {
+    const maxCodeLength = parseMaxLength(state.fn.maxCodeLength);
     const compiled = pureCompileFn<(...args: unknown[]) => unknown>(state.fn.code, {
       allowRandom: state.fn.allowRandom,
       cache: fnCache,
+      limits: maxCodeLength !== undefined ? { maxCodeLength } : undefined,
     });
     const parseMs = performance.now() - t0;
 
@@ -312,11 +353,13 @@ function renderFnOutput(): string {
 
 function renderHtmlOutput(): string {
   const allowClasses = parseClassList(state.html.allowClasses);
+  const maxLength = parseMaxLength(state.html.maxLength);
   const options = {
     allowLinks: state.html.allowLinks,
     allowClasses,
     allowProtocolRelative: state.html.allowProtocolRelative,
     strict: state.html.strict,
+    maxLength,
   };
   try {
     const report = pureInspectHtml(state.html.input, options);
@@ -348,6 +391,7 @@ function renderHtmlOutput(): string {
 }
 
 function renderCssOutput(): string {
+  const maxCodeLength = parseMaxLength(state.css.maxCodeLength);
   const options = {
     scope: state.css.scope.trim() || undefined,
     allowUrls: state.css.allowUrls,
@@ -355,6 +399,7 @@ function renderCssOutput(): string {
     allowCustomProperties: state.css.allowCustomProperties,
     allowAtRules: state.css.allowMedia ? (["media"] as const) : [],
     strict: state.css.strict,
+    limits: maxCodeLength !== undefined ? { maxCodeLength } : undefined,
   };
   try {
     const report = pureInspectCss(state.css.input, {
@@ -571,15 +616,16 @@ function renderPresets(): string {
           : ""
       }
     </div>
-    <p class="preset-desc">${escapeHtml(getActivePresetDescription())}</p>
+    <p class="preset-desc"><strong class="preset-desc-label">What pure-parse does:</strong> ${escapeHtml(getActivePresetDescription())}</p>
   `;
 }
 
 function renderInputPane(): string {
   if (state.tab === "html") {
     return `
-      <div class="pane-header">
+      <div class="pane-header inline-badge">
         <span class="pane-title">Input HTML</span>
+        ${renderInputKindBadge()}
       </div>
       ${renderCodeEditor("html-input", state.html.input, "html")}
       <div class="options-bar">
@@ -596,13 +642,18 @@ function renderInputPane(): string {
           Allowed classes
           <input type="text" id="html-classes" class="text-input fluid mono" value="${escapeHtml(state.html.allowClasses)}" placeholder="e.g. card, title"/>
         </label>
+        <label title="Maximum input HTML length in characters (default: 200000)">
+          Max length
+          <input type="number" id="html-max-len" class="text-input max-len-input mono" min="1" value="${escapeHtml(state.html.maxLength)}"/>
+        </label>
       </div>
     `;
   }
   if (state.tab === "fn") {
     return `
-      <div class="pane-header">
+      <div class="pane-header inline-badge">
         <span class="pane-title">Input JS function</span>
+        ${renderInputKindBadge()}
         <span class="chip mono">no eval</span>
       </div>
       ${renderCodeEditor("fn-code", state.fn.code, "js")}
@@ -614,19 +665,28 @@ function renderInputPane(): string {
         <label title="Off by default so the same input always gives the same output">
           <input type="checkbox" id="fn-random" ${state.fn.allowRandom ? "checked" : ""}/> Allow Math.random()
         </label>
+        <label title="Maximum JS source length in characters (default: 10000)">
+          Max length
+          <input type="number" id="fn-max-len" class="text-input max-len-input mono" min="1" value="${escapeHtml(state.fn.maxCodeLength)}"/>
+        </label>
       </div>
     `;
   }
   if (state.tab === "css") {
     return `
-      <div class="pane-header">
+      <div class="pane-header inline-badge">
         <span class="pane-title">Input CSS</span>
+        ${renderInputKindBadge()}
       </div>
       ${renderCodeEditor("css-input", state.css.input, "css")}
       <div class="options-bar">
         <label title="Prefixes every rule so styles stay inside this container">
           Scope prefix
           <input type="text" id="css-scope" class="text-input mono" value="${escapeHtml(state.css.scope)}" placeholder=".pp-card"/>
+        </label>
+        <label title="Maximum CSS source length in characters (default: 50000)">
+          Max length
+          <input type="number" id="css-max-len" class="text-input max-len-input mono" min="1" value="${escapeHtml(state.css.maxCodeLength)}"/>
         </label>
         <label title="Allow responsive @media queries">
           <input type="checkbox" id="css-media" ${state.css.allowMedia ? "checked" : ""}/> Allow @media
@@ -683,11 +743,12 @@ function resetCurrentTab(): void {
       allowClasses: p.allowClasses ?? "card",
       allowProtocolRelative: false,
       strict: false,
+      maxLength: "200000",
     };
   } else if (state.tab === "fn") {
     const p = FN_PRESETS[0]!;
     state.activePresets.fn = p.id;
-    state.fn = { code: p.code, args: p.args, allowRandom: false };
+    state.fn = { code: p.code, args: p.args, allowRandom: false, maxCodeLength: "10000" };
   } else if (state.tab === "css") {
     const p = CSS_PRESETS[0]!;
     state.activePresets.css = p.id;
@@ -699,6 +760,7 @@ function resetCurrentTab(): void {
       allowCustomProperties: false,
       allowMedia: false,
       strict: false,
+      maxCodeLength: "50000",
     };
   } else {
     const p = UI_PRESETS[0]!;
@@ -1048,9 +1110,13 @@ function bindEvents(): void {
   bindText("fn-code", (v) => {
     state.activePresets.fn = "";
     state.fn.code = v;
+    syncInputKindBadge();
   });
   bindText("fn-args", (v) => {
     state.fn.args = v;
+  });
+  bindText("fn-max-len", (v) => {
+    state.fn.maxCodeLength = v;
   });
   bindCheck("fn-random", (c) => {
     state.fn.allowRandom = c;
@@ -1059,9 +1125,13 @@ function bindEvents(): void {
   bindText("html-input", (v) => {
     state.activePresets.html = "";
     state.html.input = v;
+    syncInputKindBadge();
   });
   bindText("html-classes", (v) => {
     state.html.allowClasses = v;
+  });
+  bindText("html-max-len", (v) => {
+    state.html.maxLength = v;
   });
   bindCheck("html-links", (c) => {
     state.html.allowLinks = c;
@@ -1076,9 +1146,13 @@ function bindEvents(): void {
   bindText("css-input", (v) => {
     state.activePresets.css = "";
     state.css.input = v;
+    syncInputKindBadge();
   });
   bindText("css-scope", (v) => {
     state.css.scope = v;
+  });
+  bindText("css-max-len", (v) => {
+    state.css.maxCodeLength = v;
   });
   bindCheck("css-media", (c) => {
     state.css.allowMedia = c;
