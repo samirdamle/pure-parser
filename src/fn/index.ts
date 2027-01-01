@@ -109,7 +109,12 @@ function parseAndValidate(
   const arrowNode = firstStmt.expression as Node & Record<string, unknown>;
   const rootScopes: Set<string>[] = [new Set<string>()];
   const stats = collectStats ? createFnStats() : undefined;
-  validateArrowFunction(arrowNode, rootScopes, { limits, allowRandom, stats }, 0);
+  validateArrowFunction(
+    arrowNode,
+    rootScopes,
+    { limits, allowRandom, stats, nodeCounter: { count: 0 } },
+    0,
+  );
 
   if (cacheKey && options.cache) {
     options.cache.set(cacheKey, { arrowNode, stats });
@@ -155,6 +160,7 @@ function buildExecutable<T extends (...args: never[]) => unknown>(
 
     const budget = new ExecutionBudget(limits);
     const result = invokeClosure(closure, finalArgs, { budget, allowRandom });
+    budget.assertTimeout();
 
     if (isPureClosure(result)) {
       throw new PureParseError("Pure functions cannot return closures", "DISALLOWED_SYNTAX");

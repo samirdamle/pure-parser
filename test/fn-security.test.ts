@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PureParseError, pureParseFn } from "../src";
 
 describe("pureParseFn red-team security suite", () => {
@@ -163,6 +163,25 @@ describe("pureParseFn red-team security suite", () => {
       limits: { maxStringLength: 10 },
     });
     expect(() => concatBoom("123456")).toThrow(expect.objectContaining({ code: "RESOURCE_LIMIT" }));
+
+    expect(() => pureParseFn(`() => 1`, { limits: { maxNodes: 0 } })).toThrow(
+      expect.objectContaining({ code: "UNSAFE_CONFIG" }),
+    );
+    expect(() => pureParseFn(`() => 1`, { limits: { maxTimeoutMs: 0 } })).toThrow(
+      expect.objectContaining({ code: "UNSAFE_CONFIG" }),
+    );
+    expect(() => pureParseFn(`() => [1, 2, 3, 4, 5, 6]`, { limits: { maxNodes: 4 } })).toThrow(
+      expect.objectContaining({ code: "RESOURCE_LIMIT" }),
+    );
+
+    const nowSpy = vi.spyOn(Date, "now");
+    nowSpy.mockReturnValueOnce(1_000).mockReturnValue(1_060);
+    try {
+      const slowFn = pureParseFn<() => number>(`() => 1 + 2`, { limits: { maxTimeoutMs: 50 } });
+      expect(() => slowFn()).toThrow(expect.objectContaining({ code: "RESOURCE_LIMIT" }));
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 
   it("handles non-cloneable and circular inputs cleanly with PureParseError", () => {

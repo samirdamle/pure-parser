@@ -105,7 +105,9 @@ compiled.report.params; // ["x"]
 |---|---|
 | `maxCodeLength` | `10_000` |
 | `maxAstDepth` | `64` |
+| `maxNodes` | `1_000` |
 | `maxSteps` | `10_000` |
+| `maxTimeoutMs` | `50` |
 | `maxCallDepth` | `16` |
 | `maxArrayLength` | `10_000` |
 | `maxStringLength` | `50_000` |
