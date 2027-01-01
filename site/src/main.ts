@@ -654,7 +654,6 @@ function renderInputPane(): string {
       <div class="pane-header inline-badge">
         <span class="pane-title">Input JS function</span>
         ${renderInputKindBadge()}
-        <span class="chip mono">no eval</span>
       </div>
       ${renderCodeEditor("fn-code", state.fn.code, "js")}
       <div class="pane-header">
