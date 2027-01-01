@@ -95,7 +95,7 @@ describe("pureParseHtml and pureInspectHtml", () => {
     expect(() => pureParseHtml("<b>ok</b>", { allowedSchemes: ["javascript"] })).toThrow(
       expect.objectContaining({ code: "UNSAFE_CONFIG" }),
     );
-    expect(() => pureParseHtml("<b>ok</b>", { maxLength: 0 })).toThrow(
+    expect(() => pureParseHtml("<b>ok</b>", { limits: { maxCodeLength: 0 } })).toThrow(
       expect.objectContaining({ code: "UNSAFE_CONFIG" }),
     );
   });
@@ -108,11 +108,11 @@ describe("pureParseHtml and pureInspectHtml", () => {
     expect(html).toBe(`<p>ok</p><style>.a{color:red}</style>`);
   });
 
-  it("validates non-string input and maxLength", () => {
+  it("validates non-string input and limits.maxCodeLength", () => {
     expect(() => pureParseHtml(null as unknown as string)).toThrow(
       expect.objectContaining({ code: "INVALID_INPUT" }),
     );
-    expect(() => pureParseHtml("<p>hello world</p>", { maxLength: 5 })).toThrow(
+    expect(() => pureParseHtml("<p>hello world</p>", { limits: { maxCodeLength: 5 } })).toThrow(
       expect.objectContaining({ code: "INPUT_TOO_LARGE" }),
     );
   });

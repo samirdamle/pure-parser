@@ -144,7 +144,7 @@ const report = pureInspectHtml(`<p>a & b</p><script>evil()</script>`);
 | `allowedSchemes` | `["https", "mailto"]` | Allowed URL schemes (`javascript`, `vbscript`, `data`, `file` always blocked) |
 | `allowProtocolRelative` | `false` | Allow `//example.com` URLs |
 | `allowUnsafeTags` | `false` | Explicit opt-in for inherently unsafe tags (`script`, `style`, `svg`, etc.) |
-| `maxLength` | `200_000` | Maximum input HTML length |
+| `limits` | `{ maxCodeLength: 200_000 }` | Configurable resource limits (`maxCodeLength`) |
 | `strict` | `false` | Throw `PureParseError` (`code: "UNSAFE_HTML"`) on policy violations |
 
 ### Presentation-Only CSS (`pureParseCss` / `pureInspectCss` / `pureParseStyleSheet`)
