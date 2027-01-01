@@ -367,11 +367,11 @@ describe("buildCodeSnippet", () => {
           allowClasses: "",
           allowProtocolRelative: false,
           strict: false,
-          maxLength: "1024",
+          maxCodeLength: "1024",
         },
       }),
     );
-    expect(htmlWithLimit).toContain("maxLength: 1024,");
+    expect(htmlWithLimit).toContain("limits: { maxCodeLength: 1024 },");
 
     const cssWithLimit = buildCodeSnippet(
       makeSnippetState({
