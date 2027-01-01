@@ -323,8 +323,8 @@ function renderHtmlOutput(): string {
     const clean = parsePureHtml(state.html.input, options);
     const notes = explainHtmlReport(report);
     const badge = report.changed
-      ? `<span class="badge warn">Cleaned up</span>`
-      : `<span class="badge ok">Already clean</span>`;
+      ? `<span class="badge ok">✓ Cleaned up</span>`
+      : `<span class="badge ok">✓ Already clean</span>`;
 
     return `
       <div class="pane-header">
@@ -367,8 +367,8 @@ function renderCssOutput(): string {
     });
     const notes = explainCssReport(report);
     const badge = report.changed
-      ? `<span class="badge warn">Cleaned up</span>`
-      : `<span class="badge ok">Already clean</span>`;
+      ? `<span class="badge ok">✓ Cleaned up</span>`
+      : `<span class="badge ok">✓ Already clean</span>`;
 
     const scopeClass = state.css.scope.trim().startsWith(".")
       ? state.css.scope.trim().slice(1)
@@ -431,8 +431,8 @@ function renderUiOutput(): string {
     ];
 
     const badge = report.changed
-      ? `<span class="badge warn">Cleaned up &amp; safe</span>`
-      : `<span class="badge ok">All three safe</span>`;
+      ? `<span class="badge ok">✓ Cleaned up &amp; safe</span>`
+      : `<span class="badge ok">✓ All three safe</span>`;
 
     return `
       <div class="pane-header">
@@ -524,39 +524,53 @@ function getActivePresetDescription(): string {
 }
 
 function renderPresets(): string {
-  let buttons = "";
+  type PresetItem = { id: string; label: string; kind: "safe" | "attack" };
+  let items: PresetItem[] = [];
+  let attr = "data-html-preset";
+  let selectedId = state.activePresets.html;
+
   if (state.tab === "html") {
-    buttons = HTML_PRESETS.map(
-      (p) =>
-        `<button class="preset-btn ${p.kind} ${state.activePresets.html === p.id ? "is-selected" : ""}" data-html-preset="${p.id}">${escapeHtml(p.label)}</button>`,
-    ).join("");
+    items = HTML_PRESETS;
+    attr = "data-html-preset";
+    selectedId = state.activePresets.html;
   } else if (state.tab === "fn") {
-    buttons = FN_PRESETS.map(
-      (p) =>
-        `<button class="preset-btn ${p.kind} ${state.activePresets.fn === p.id ? "is-selected" : ""}" data-fn-preset="${p.id}">${escapeHtml(p.label)}</button>`,
-    ).join("");
+    items = FN_PRESETS;
+    attr = "data-fn-preset";
+    selectedId = state.activePresets.fn;
   } else if (state.tab === "css") {
-    buttons = CSS_PRESETS.map(
-      (p) =>
-        `<button class="preset-btn ${p.kind} ${state.activePresets.css === p.id ? "is-selected" : ""}" data-css-preset="${p.id}">${escapeHtml(p.label)}</button>`,
-    ).join("");
+    items = CSS_PRESETS;
+    attr = "data-css-preset";
+    selectedId = state.activePresets.css;
   } else {
-    buttons = UI_PRESETS.map(
-      (p) =>
-        `<button class="preset-btn ${p.kind} ${state.activePresets.ui === p.id ? "is-selected" : ""}" data-ui-preset="${p.id}">${escapeHtml(p.label)}</button>`,
-    ).join("");
+    items = UI_PRESETS;
+    attr = "data-ui-preset";
+    selectedId = state.activePresets.ui;
   }
 
+  const renderGroup = (list: PresetItem[]) =>
+    list
+      .map(
+        (p) =>
+          `<button class="preset-btn ${p.kind} ${selectedId === p.id ? "is-selected" : ""}" ${attr}="${p.id}">${escapeHtml(p.label)}</button>`,
+      )
+      .join("");
+
+  const safeItems = items.filter((p) => p.kind === "safe");
+  const riskyItems = items.filter((p) => p.kind === "attack");
+
   return `
-    <div class="presets-top">
-      <div class="presets-buttons">
-        <span class="presets-label">Try an example:</span>
-        ${buttons}
-      </div>
-      <div class="presets-legend">
-        <span class="legend-item"><span class="legend-dot safe"></span>Safe input</span>
-        <span class="legend-item"><span class="legend-dot attack"></span>Risky input</span>
-      </div>
+    <div class="presets-groups">
+      <span class="presets-title">Examples:</span>
+      ${
+        safeItems.length
+          ? `<div class="preset-group"><span class="presets-label">Safe code:</span>${renderGroup(safeItems)}</div>`
+          : ""
+      }
+      ${
+        riskyItems.length
+          ? `<div class="preset-group"><span class="presets-label">Risky code:</span>${renderGroup(riskyItems)}</div>`
+          : ""
+      }
     </div>
     <p class="preset-desc">${escapeHtml(getActivePresetDescription())}</p>
   `;
@@ -726,9 +740,9 @@ function render(): void {
           <span class="version-pill mono">v0.4.2</span>
         </a>
         <nav class="nav-actions" aria-label="Primary navigation">
-          <a class="nav-link hide-sm" href="#playground">Try it</a>
-          <a class="nav-link hide-sm" href="#why">Why use it</a>
-          <a class="nav-link hide-sm" href="#quickstart">Quick start</a>
+          <a class="nav-link" href="#playground">Try it</a>
+          <a class="nav-link" href="#why">Why use it</a>
+          <a class="nav-link" href="#quickstart">Quick start</a>
           <a class="nav-link" href="https://github.com/samirdamle/pure-parser#readme" target="_blank" rel="noreferrer">Docs</a>
           <a class="nav-link" href="https://github.com/samirdamle/pure-parser" target="_blank" rel="noreferrer">GitHub</a>
           <button class="icon-btn" id="theme-toggle" aria-label="Switch color theme">${state.theme === "dark" ? "Light mode" : "Dark mode"}</button>
@@ -770,13 +784,12 @@ function render(): void {
       <section class="playground" id="playground">
         <div class="tab-bar">
           <div class="tabs" role="tablist">
-            <button class="tab-btn ${state.tab === "html" ? "active" : ""}" data-tab="html" role="tab" aria-selected="${state.tab === "html"}">HTML <span class="tab-sub mono">/html</span></button>
-            <button class="tab-btn ${state.tab === "fn" ? "active" : ""}" data-tab="fn" role="tab" aria-selected="${state.tab === "fn"}">JS function <span class="tab-sub mono">/fn</span></button>
-            <button class="tab-btn ${state.tab === "css" ? "active" : ""}" data-tab="css" role="tab" aria-selected="${state.tab === "css"}">CSS <span class="tab-sub mono">/css</span></button>
-            <button class="tab-btn ${state.tab === "ui" ? "active" : ""}" data-tab="ui" role="tab" aria-selected="${state.tab === "ui"}">All three <span class="tab-sub mono">parsePureUi</span></button>
+            <button class="tab-btn ${state.tab === "html" ? "active" : ""}" data-tab="html" role="tab" aria-selected="${state.tab === "html"}">HTML</button>
+            <button class="tab-btn ${state.tab === "fn" ? "active" : ""}" data-tab="fn" role="tab" aria-selected="${state.tab === "fn"}">JS function</button>
+            <button class="tab-btn ${state.tab === "css" ? "active" : ""}" data-tab="css" role="tab" aria-selected="${state.tab === "css"}">CSS</button>
+            <button class="tab-btn ${state.tab === "ui" ? "active" : ""}" data-tab="ui" role="tab" aria-selected="${state.tab === "ui"}">All three</button>
           </div>
           <div class="toolbar-right">
-            <span class="live-hint">Updates as you type</span>
             <button class="copy-btn toolbar-btn" id="reset-tab">Reset</button>
             <button class="copy-btn toolbar-btn" id="share-link">Share link</button>
           </div>
@@ -786,7 +799,6 @@ function render(): void {
           <div class="pane">
             ${renderInputPane()}
             <div class="run-row">
-              <span class="shortcut-hint">Shortcut: ⌘/Ctrl + Enter</span>
               <button class="run-btn" id="run-now">Run now</button>
             </div>
           </div>
