@@ -154,4 +154,15 @@ describe("pureParseCss red-team security suite", () => {
     ).toThrow(expect.objectContaining({ code: "RESOURCE_LIMIT" }));
     expect(PureParseError).toBeDefined();
   });
+
+  it("validates scope selectors in linear time without ReDoS", () => {
+    expect(pureParseCss(`.btn { color: green; }`, { scope: "div.card .inner" })).toContain(
+      "div.card .inner .btn",
+    );
+    const start = performance.now();
+    expect(() =>
+      pureParseCss(`.btn { color: green; }`, { scope: `${"-".repeat(50_000)}!` }),
+    ).toThrow(expect.objectContaining({ code: "UNSAFE_CONFIG" }));
+    expect(performance.now() - start).toBeLessThan(100);
+  });
 });
