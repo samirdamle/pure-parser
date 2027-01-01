@@ -59,6 +59,7 @@ body {
   color: var(--text);
   line-height: 1.55;
   min-height: 100vh;
+  overflow-x: clip;
 }
 
 a {
@@ -870,6 +871,8 @@ textarea,
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .snippet-box {
@@ -880,6 +883,8 @@ textarea,
   .snippet-box,
   #quickstart-code {
     max-height: none;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
 }
 
