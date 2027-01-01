@@ -2,14 +2,14 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
-import { compilePureFn, createPureFnCache, parsePureFn } from "../src";
+import { createPureFnCache, pureCompileFn, pureParseFn } from "../src";
 
 const hostRequire = createRequire(import.meta.url);
 
-describe("compilePureFn and bounded LRU AST cache", () => {
+describe("pureCompileFn and bounded LRU AST cache", () => {
   it("compiles a function with its report and reuses cached AST entries", () => {
     const cache = createPureFnCache({ maxEntries: 2 });
-    const compiled = compilePureFn<(a: number, b: number) => number>(
+    const compiled = pureCompileFn<(a: number, b: number) => number>(
       `(a, b) => Math.max(a, b) * 2`,
       { cache },
     );
@@ -19,7 +19,7 @@ describe("compilePureFn and bounded LRU AST cache", () => {
     expect(cache.size).toBe(1);
 
     // Cache hit returns identical behavior without growing cache size
-    const hit = compilePureFn<(a: number, b: number) => number>(`(a, b) => Math.max(a, b) * 2`, {
+    const hit = pureCompileFn<(a: number, b: number) => number>(`(a, b) => Math.max(a, b) * 2`, {
       cache,
     });
     expect(hit.fn(5, 2)).toBe(10);
@@ -27,9 +27,9 @@ describe("compilePureFn and bounded LRU AST cache", () => {
     expect(hit.report).toEqual(compiled.report);
 
     // LRU eviction respects maxEntries
-    parsePureFn<() => number>(`() => 1`, { cache });
+    pureParseFn<() => number>(`() => 1`, { cache });
     expect(cache.size).toBe(2);
-    parsePureFn<() => number>(`() => 2`, { cache });
+    pureParseFn<() => number>(`() => 2`, { cache });
     expect(cache.size).toBe(2);
 
     cache.clear();
@@ -76,7 +76,7 @@ describe("strict CSP / Edge runtime smoke test", () => {
     vm.runInContext(bundleSource, context, { filename: "dist/fn.cjs" });
     expect(requestedModules).toEqual(["acorn"]);
 
-    const parseFn = moduleObj.exports.parsePureFn as <T>(code: string) => T;
+    const parseFn = moduleObj.exports.pureParseFn as <T>(code: string) => T;
     const calc = parseFn<(x: number) => number>(`(x) => Math.pow(x, 2) + 1`);
     expect(calc(5)).toBe(26);
 

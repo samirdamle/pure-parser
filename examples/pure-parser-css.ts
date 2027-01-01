@@ -1,7 +1,7 @@
-import { inspectPureCss, parsePureCss } from "@samirdamle/pure-parser/css";
+import { pureInspectCss, pureParseCss } from "@samirdamle/pure-parser/css";
 
 // Strips @import, global selectors, position: fixed, url(), and !important by default:
-const safeCss = parsePureCss(
+const safeCss = pureParseCss(
   `
   @import url("https://evil.com/steal.css");
   body { background: red; }
@@ -18,7 +18,7 @@ const safeCss = parsePureCss(
 );
 // => '.pp-root .card {\n    color: oklch(0.2 0.02 250);\n    padding: 16px;\n    border-radius: 8px;\n    font-weight: 600\n}'
 
-const report = inspectPureCss(`.card { color: red; position: fixed; }`);
+const report = pureInspectCss(`.card { color: red; position: fixed; }`);
 // report.removedProperties => [{ selector: ".card", property: "position", reason: "disallowed property" }]
 void safeCss;
 void report;

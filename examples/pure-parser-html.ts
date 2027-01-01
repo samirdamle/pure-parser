@@ -1,4 +1,4 @@
-import { inspectPureHtml, pureParser } from "@samirdamle/pure-parser";
+import { pureInspectHtml, pureParser } from "@samirdamle/pure-parser";
 
 // Strips unsafe tags, event handlers, and CSS classes by default:
 const safeHtml = pureParser.html(
@@ -14,7 +14,7 @@ const articleHtml = pureParser.html(
 // => '<p class="prose"><a href="https://example.com" rel="noopener noreferrer nofollow">Read more</a></p>'
 
 // Inspect removed content without false positives on benign formatting:
-const report = inspectPureHtml(`<p>a & b</p><script>evil()</script>`, { allowLinks: true });
+const report = pureInspectHtml(`<p>a & b</p><script>evil()</script>`, { allowLinks: true });
 // report.removedTags => ["script"], report.changed => true
 void safeHtml;
 void articleHtml;

@@ -1,6 +1,12 @@
 import { Parser } from "htmlparser2";
 import sanitizeHtml from "sanitize-html";
-import { PureParseError, type PureParseResult, runSafe } from "./errors";
+import {
+  PureParseError,
+  type PureParseErrorCode,
+  type PureParseResult,
+  runSafe,
+  type SourceLocation,
+} from "./errors";
 
 export type ClassAllowlist =
   boolean | readonly string[] | RegExp | ((className: string, tag: string) => boolean);
@@ -226,7 +232,7 @@ function filterClasses(
   };
 }
 
-export function inspectPureHtml(dirtyHtml: string, options: PureHtmlOptions = {}): PureHtmlReport {
+export function pureInspectHtml(dirtyHtml: string, options: PureHtmlOptions = {}): PureHtmlReport {
   if (typeof dirtyHtml !== "string") {
     throw new PureParseError("HTML input must be a string", "INVALID_INPUT");
   }
@@ -424,8 +430,8 @@ export function createDomPurifyConfig(
   };
 }
 
-export function parsePureHtml(dirtyHtml: string, options: PureHtmlOptions = {}): string {
-  const report = inspectPureHtml(dirtyHtml, options);
+export function pureParseHtml(dirtyHtml: string, options: PureHtmlOptions = {}): string {
+  const report = pureInspectHtml(dirtyHtml, options);
   if (options.strict && report.changed) {
     throw new PureParseError(
       "HTML input contained disallowed tags, attributes, or unsafe URL schemes",
@@ -435,11 +441,14 @@ export function parsePureHtml(dirtyHtml: string, options: PureHtmlOptions = {}):
   return report.html;
 }
 
-export function safeParsePureHtml(
+export type { PureParseErrorCode, PureParseResult, SourceLocation };
+export { PureParseError };
+
+export function safePureParseHtml(
   dirtyHtml: string,
   options: PureHtmlOptions = {},
 ): PureParseResult<string> {
-  return runSafe(() => parsePureHtml(dirtyHtml, options));
+  return runSafe(() => pureParseHtml(dirtyHtml, options));
 }
 
 export type HtmlPolicyPresetName = "strict" | "markdown" | "card" | "email";

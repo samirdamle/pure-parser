@@ -5,22 +5,22 @@ import {
   createHtmlPolicy,
   HTML_POLICY_PRESETS,
   PureParseError,
-  parsePureCss,
-  parsePureHtml,
+  pureParseCss,
+  pureParseHtml,
 } from "../src/index";
 
 describe("HTML named policy presets", () => {
   it("strict preset throws on disallowed HTML and accepts clean markup", () => {
-    expect(parsePureHtml("<p>Hello <strong>world</strong></p>", HTML_POLICY_PRESETS.strict)).toBe(
+    expect(pureParseHtml("<p>Hello <strong>world</strong></p>", HTML_POLICY_PRESETS.strict)).toBe(
       "<p>Hello <strong>world</strong></p>",
     );
-    expect(() => parsePureHtml('<p onclick="alert(1)">Hi</p>', HTML_POLICY_PRESETS.strict)).toThrow(
+    expect(() => pureParseHtml('<p onclick="alert(1)">Hi</p>', HTML_POLICY_PRESETS.strict)).toThrow(
       PureParseError,
     );
   });
 
   it("markdown preset keeps safe links, drops classes and scripts", () => {
-    const out = parsePureHtml(
+    const out = pureParseHtml(
       '<p class="fixed inset-0"><a href="https://example.com">Docs</a><script>x()</script></p>',
       HTML_POLICY_PRESETS.markdown,
     );
@@ -30,7 +30,7 @@ describe("HTML named policy presets", () => {
   });
 
   it("card preset preserves safe card classes while stripping dangerous utility classes", () => {
-    const out = parsePureHtml(
+    const out = pureParseHtml(
       '<div class="card fixed inset-0 z-50"><h2 class="title">Hi</h2><p class="body">Text</p></div>',
       HTML_POLICY_PRESETS.card,
     );
@@ -38,7 +38,7 @@ describe("HTML named policy presets", () => {
   });
 
   it("email preset keeps safe links and presentation tags without classes", () => {
-    const out = parsePureHtml(
+    const out = pureParseHtml(
       '<div class="wrapper"><p>Hi <a href="mailto:hi@example.com">Email</a></p><form></form></div>',
       HTML_POLICY_PRESETS.email,
     );
@@ -52,15 +52,15 @@ describe("HTML named policy presets", () => {
     expect(opts.allowLinks).toBe(true);
     expect(opts.strict).toBe(true);
     expect(HTML_POLICY_PRESETS.markdown.strict).toBeUndefined();
-    expect(() => parsePureHtml("<script>1</script>", opts)).toThrow(PureParseError);
+    expect(() => pureParseHtml("<script>1</script>", opts)).toThrow(PureParseError);
   });
 });
 
 describe("CSS named policy presets", () => {
   it("strict preset throws on disallowed CSS and accepts clean presentation rules", () => {
-    const clean = parsePureCss(".box { color: navy; padding: 8px; }", CSS_POLICY_PRESETS.strict);
+    const clean = pureParseCss(".box { color: navy; padding: 8px; }", CSS_POLICY_PRESETS.strict);
     expect(clean).toContain("color: navy");
-    expect(() => parsePureCss(".box { position: fixed; }", CSS_POLICY_PRESETS.strict)).toThrow(
+    expect(() => pureParseCss(".box { position: fixed; }", CSS_POLICY_PRESETS.strict)).toThrow(
       PureParseError,
     );
   });
@@ -72,7 +72,7 @@ describe("CSS named policy presets", () => {
       .evil { color: red; }
       @media (min-width: 640px) { .title { font-size: 24px; } }
     `;
-    const out = parsePureCss(dirty, CSS_POLICY_PRESETS.card);
+    const out = pureParseCss(dirty, CSS_POLICY_PRESETS.card);
     expect(out).toContain(".pp-card .card");
     expect(out).toContain("@media (min-width: 640px)");
     expect(out).not.toContain("@import");
@@ -86,7 +86,7 @@ describe("CSS named policy presets", () => {
       @media (min-width: 600px) { p { font-size: 16px; } }
       p { color: #333; background-image: url("https://evil.example/t.png"); }
     `;
-    const out = parsePureCss(dirty, CSS_POLICY_PRESETS.email);
+    const out = pureParseCss(dirty, CSS_POLICY_PRESETS.email);
     expect(out).toContain("color: #333");
     expect(out).not.toContain("body");
     expect(out).not.toContain("@media");
@@ -100,7 +100,7 @@ describe("CSS named policy presets", () => {
     expect(CSS_POLICY_PRESETS.card.scope).toBe(".pp-card");
     expect(CSS_POLICY_PRESETS.card.allowImportant).toBe(false);
 
-    const out = parsePureCss(".card { color: indigo !important; }", opts);
+    const out = pureParseCss(".card { color: indigo !important; }", opts);
     expect(out).toContain(".my-widget .card");
     expect(out).toContain("!important");
   });

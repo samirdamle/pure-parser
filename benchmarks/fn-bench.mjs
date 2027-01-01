@@ -1,5 +1,5 @@
 import { performance } from "node:perf_hooks";
-import { compilePureFn, createPureFnCache, parsePureFn } from "../dist/fn.js";
+import { pureCompileFn, createPureFnCache, pureParseFn } from "../dist/fn.js";
 
 const formula = `(order) => (order?.items ?? []).filter((item) => item.active).reduce((sum, item) => sum + item.price, 0)`;
 const sample = {
@@ -22,13 +22,13 @@ function measure(label, iterations, task) {
 }
 
 const cache = createPureFnCache({ maxEntries: 32 });
-const compiled = compilePureFn(formula, { cache });
+const compiled = pureCompileFn(formula, { cache });
 
 // Warm-up
 for (let i = 0; i < 100; i += 1) {
   compiled.fn(sample);
 }
 
-measure("parsePureFn (uncached)", 1000, () => parsePureFn(formula));
-measure("compilePureFn (cache hit)", 1000, () => compilePureFn(formula, { cache }));
+measure("pureParseFn (uncached)", 1000, () => pureParseFn(formula));
+measure("pureCompileFn (cache hit)", 1000, () => pureCompileFn(formula, { cache }));
 measure("execute (pure AST eval)", 5000, () => compiled.fn(sample));
