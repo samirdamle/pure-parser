@@ -191,10 +191,11 @@ textarea,
 
 .hero h1 {
   margin: 0;
-  font-size: clamp(28px, 4vw, 44px);
+  font-size: clamp(26px, 3.2vw, 39px);
   letter-spacing: -0.03em;
-  line-height: 1.12;
+  line-height: 1.15;
   max-width: none;
+  text-wrap: balance;
 }
 
 .hero p {
@@ -245,6 +246,8 @@ textarea,
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   font-size: 13px;
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .secondary-cta {
@@ -480,13 +483,13 @@ textarea,
 /* Split Grid */
 .panes {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   min-height: 460px;
 }
 
 @media (max-width: 880px) {
   .panes {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -495,6 +498,7 @@ textarea,
   flex-direction: column;
   gap: 12px;
   padding: 16px;
+  min-width: 0;
 }
 
 .pane + .pane {
@@ -727,9 +731,11 @@ textarea,
   font-size: 12.5px;
   line-height: 1.55;
   overflow: auto;
+  max-width: 100%;
   max-height: 220px;
   white-space: pre-wrap;
   word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .compact-box {
@@ -797,6 +803,7 @@ textarea,
   font-size: 12px;
   font-weight: 600;
   color: var(--danger);
+  word-break: break-word;
 }
 
 .clean-note {
@@ -867,6 +874,13 @@ textarea,
 
 .snippet-box {
   max-height: 460px;
+}
+
+@media (max-width: 720px) {
+  .snippet-box,
+  #quickstart-code {
+    max-height: none;
+  }
 }
 
 /* Content Sections */
