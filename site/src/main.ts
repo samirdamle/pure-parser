@@ -743,7 +743,7 @@ function render(): void {
           <a class="nav-link" href="#quickstart">Quick start</a>
           <a class="nav-link" href="https://github.com/samirdamle/pure-parser#readme" target="_blank" rel="noreferrer">Docs</a>
           <a class="nav-link" href="https://github.com/samirdamle/pure-parser" target="_blank" rel="noreferrer">GitHub</a>
-          <button class="icon-btn" id="theme-toggle" aria-label="Switch color theme">${state.theme === "dark" ? "Light mode" : "Dark mode"}</button>
+          <button class="icon-btn" id="theme-toggle" aria-label="Switch color theme" title="Switch color theme"><span class="theme-icon" aria-hidden="true">${state.theme === "dark" ? "☀️" : "🌙"}</span><span class="theme-label">${state.theme === "dark" ? "Light mode" : "Dark mode"}</span></button>
         </nav>
       </div>
     </header>
