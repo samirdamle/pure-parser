@@ -49,7 +49,19 @@ export interface MutableFnStats {
 export interface ValidateOptions {
   limits: PureFnLimits;
   allowRandom: boolean;
+  allowedNamespaces?: ReadonlySet<string>;
   stats?: MutableFnStats;
+  nodeCounter?: { count: number };
+}
+
+function assertNamespaceAllowed(ns: string, options: ValidateOptions, loc?: SourceLocation): void {
+  if (options.allowedNamespaces && !options.allowedNamespaces.has(ns)) {
+    throw new PureParseError(
+      `Namespace '${ns}' is not allowed by allowedNamespaces`,
+      "DISALLOWED_GLOBAL",
+      loc,
+    );
+  }
 }
 
 export function createFnStats(): MutableFnStats {
@@ -83,6 +95,16 @@ function recordNode(depth: number, options: ValidateOptions, loc?: SourceLocatio
       "RESOURCE_LIMIT",
       loc,
     );
+  }
+  if (options.nodeCounter) {
+    options.nodeCounter.count += 1;
+    if (options.nodeCounter.count > options.limits.maxNodes) {
+      throw new PureParseError(
+        `AST node count exceeds limit (${options.limits.maxNodes})`,
+        "RESOURCE_LIMIT",
+        loc,
+      );
+    }
   }
   if (options.stats) {
     options.stats.nodeCount += 1;
@@ -364,6 +386,7 @@ function validateCall(
     if (!CALLABLE_GLOBALS.has(name)) {
       throw new PureParseError(`Calling '${name}' directly is not allowed`, "DISALLOWED_CALL", loc);
     }
+    assertNamespaceAllowed(name, options, loc);
     options.stats?.usedNamespaces.add(name);
     options.stats?.usedMethods.add(name);
   } else if (callee.type === "MemberExpression") {
@@ -384,6 +407,7 @@ function validateCall(
     const obj = asNode(callee.object);
     if (obj.type === "Identifier" && STATIC_NAMESPACES.has(String(obj.name))) {
       const ns = String(obj.name);
+      assertNamespaceAllowed(ns, options, loc);
       if (!isAllowedStaticMethod(ns, methodName, options.allowRandom)) {
         throw new PureParseError(
           `Call to '${ns}.${methodName}' is blocked`,
@@ -516,6 +540,7 @@ function validateExpression(
 
       if (obj.type === "Identifier" && STATIC_NAMESPACES.has(String(obj.name))) {
         const ns = String(obj.name);
+        assertNamespaceAllowed(ns, options, loc);
         if (node.computed || prop.type !== "Identifier") {
           throw new PureParseError(
             `Computed access on namespace '${ns}' is blocked`,

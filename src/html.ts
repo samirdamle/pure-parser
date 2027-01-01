@@ -7,6 +7,7 @@ import {
   runSafe,
   type SourceLocation,
 } from "./errors";
+import { compileHostAllowlist } from "./url-hosts";
 
 export type ClassAllowlist =
   boolean | readonly string[] | RegExp | ((className: string, tag: string) => boolean);
@@ -14,10 +15,16 @@ export type ClassAllowlist =
 export interface PureHtmlLimits {
   /** Maximum input HTML length in UTF-16 code units (default: 200_000) */
   maxCodeLength: number;
+  /** Maximum element nesting depth (default: 32) */
+  maxDepth: number;
+  /** Maximum total opening elements parsed (default: 1_000) */
+  maxNodes: number;
 }
 
 export const DEFAULT_PURE_HTML_LIMITS: Readonly<PureHtmlLimits> = Object.freeze({
   maxCodeLength: 200_000,
+  maxDepth: 32,
+  maxNodes: 1_000,
 });
 
 export interface PureHtmlOptions {
@@ -29,6 +36,8 @@ export interface PureHtmlOptions {
   allowClasses?: ClassAllowlist;
   /** Allowed URL schemes for links (default: ["https", "mailto"]) */
   allowedSchemes?: string[];
+  /** Optional hostname allowlist for network URLs (e.g. ["example.com", "*.cdn.example.com"]) */
+  allowedHosts?: readonly string[];
   /** Allow protocol-relative URLs like //example.com (default: false) */
   allowProtocolRelative?: boolean;
   /** Explicitly opt in to inherently unsafe tags in allowedTags (default: false) */
@@ -110,12 +119,31 @@ const URL_ATTRIBUTES: ReadonlySet<string> = new Set([
   "xlink:href",
 ]);
 
+const VOID_HTML_TAGS: ReadonlySet<string> = new Set([
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "param",
+  "source",
+  "track",
+  "wbr",
+]);
+
 const DEFAULT_ALLOWED_SCHEMES = ["https", "mailto"];
 const LINK_REL = "noopener noreferrer nofollow";
 
 function resolveHtmlLimits(partial?: Partial<PureHtmlLimits>): PureHtmlLimits {
   const limits: PureHtmlLimits = {
     maxCodeLength: partial?.maxCodeLength ?? DEFAULT_PURE_HTML_LIMITS.maxCodeLength,
+    maxDepth: partial?.maxDepth ?? DEFAULT_PURE_HTML_LIMITS.maxDepth,
+    maxNodes: partial?.maxNodes ?? DEFAULT_PURE_HTML_LIMITS.maxNodes,
   };
 
   for (const [name, value] of Object.entries(limits)) {
@@ -209,6 +237,7 @@ function resolveHtmlPolicy(options: PureHtmlOptions) {
   }
 
   const classPredicate = buildClassPredicate(options.allowClasses);
+  const hostCheck = compileHostAllowlist(options.allowedHosts);
   const allowedTagSet = new Set(tags);
   const allowedSchemeSet = new Set(schemes);
 
@@ -222,6 +251,7 @@ function resolveHtmlPolicy(options: PureHtmlOptions) {
     schemes,
     allowedSchemeSet,
     classPredicate,
+    hostCheck,
   };
 }
 
@@ -267,11 +297,31 @@ export function pureInspectHtml(dirtyHtml: string, options: PureHtmlOptions = {}
   const removedTags: string[] = [];
   const removedAttributes: Array<{ tag: string; attribute: string }> = [];
   const removedSchemes: string[] = [];
+  let nodeCount = 0;
+  let currentDepth = 0;
 
   const parser = new Parser(
     {
       onopentag(rawName, attribs) {
         const tag = rawName.toLowerCase();
+        nodeCount += 1;
+        if (nodeCount > policy.limits.maxNodes) {
+          throw new PureParseError(
+            `HTML element count ${nodeCount} exceeds limit (${policy.limits.maxNodes})`,
+            "RESOURCE_LIMIT",
+          );
+        }
+        const nextDepth = currentDepth + 1;
+        if (nextDepth > policy.limits.maxDepth) {
+          throw new PureParseError(
+            `HTML nesting depth ${nextDepth} exceeds limit (${policy.limits.maxDepth})`,
+            "RESOURCE_LIMIT",
+          );
+        }
+        if (!VOID_HTML_TAGS.has(tag)) {
+          currentDepth = nextDepth;
+        }
+
         if (!policy.allowedTagSet.has(tag)) {
           removedTags.push(tag);
           for (const [rawAttr, attrVal] of Object.entries(attribs)) {
@@ -310,6 +360,12 @@ export function pureInspectHtml(dirtyHtml: string, options: PureHtmlOptions = {}
               if (badScheme) {
                 removedSchemes.push(badScheme);
                 removedAttributes.push({ tag, attribute: attr });
+              } else if (policy.hostCheck) {
+                const badHost = policy.hostCheck(normalizeUrlForSchemeCheck(attrVal));
+                if (badHost) {
+                  removedSchemes.push(`host:${badHost}`);
+                  removedAttributes.push({ tag, attribute: attr });
+                }
               }
               continue;
             }
@@ -329,6 +385,12 @@ export function pureInspectHtml(dirtyHtml: string, options: PureHtmlOptions = {}
             }
           }
           removedAttributes.push({ tag, attribute: attr });
+        }
+      },
+      onclosetag(rawName) {
+        const tag = rawName.toLowerCase();
+        if (!VOID_HTML_TAGS.has(tag) && currentDepth > 0) {
+          currentDepth -= 1;
         }
       },
     },
@@ -369,7 +431,9 @@ export function pureInspectHtml(dirtyHtml: string, options: PureHtmlOptions = {}
           nextAttribs.href,
           policy.allowedSchemeSet,
           policy.allowProtocolRelative,
-        ) === null
+        ) === null &&
+        (!policy.hostCheck ||
+          policy.hostCheck(normalizeUrlForSchemeCheck(nextAttribs.href)) === null)
       ) {
         nextAttribs.rel = LINK_REL;
       } else {

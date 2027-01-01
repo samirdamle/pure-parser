@@ -20,13 +20,18 @@ export function buildCacheKey(
   limits: PureFnLimits,
   allowRandom: boolean,
   collectStats: boolean,
+  allowedNamespaces?: ReadonlySet<string>,
 ): string {
+  const nsKey = allowedNamespaces ? Array.from(allowedNamespaces).sort().join(",") : "*";
   return [
     allowRandom ? "1" : "0",
     collectStats ? "1" : "0",
+    nsKey,
     limits.maxCodeLength,
     limits.maxAstDepth,
+    limits.maxNodes,
     limits.maxSteps,
+    limits.maxTimeoutMs,
     limits.maxCallDepth,
     limits.maxArrayLength,
     limits.maxStringLength,

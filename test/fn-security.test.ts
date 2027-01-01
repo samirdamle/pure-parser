@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { PureParseError, pureParseFn } from "../src";
+import { describe, expect, it, vi } from "vitest";
+import { createPureFnCache, PureParseError, pureParseFn } from "../src";
 
 describe("pureParseFn red-team security suite", () => {
   it("blocks v0.1.0 exploit: shadowing Math to achieve arbitrary code execution", () => {
@@ -163,6 +163,25 @@ describe("pureParseFn red-team security suite", () => {
       limits: { maxStringLength: 10 },
     });
     expect(() => concatBoom("123456")).toThrow(expect.objectContaining({ code: "RESOURCE_LIMIT" }));
+
+    expect(() => pureParseFn(`() => 1`, { limits: { maxNodes: 0 } })).toThrow(
+      expect.objectContaining({ code: "UNSAFE_CONFIG" }),
+    );
+    expect(() => pureParseFn(`() => 1`, { limits: { maxTimeoutMs: 0 } })).toThrow(
+      expect.objectContaining({ code: "UNSAFE_CONFIG" }),
+    );
+    expect(() => pureParseFn(`() => [1, 2, 3, 4, 5, 6]`, { limits: { maxNodes: 4 } })).toThrow(
+      expect.objectContaining({ code: "RESOURCE_LIMIT" }),
+    );
+
+    const nowSpy = vi.spyOn(Date, "now");
+    nowSpy.mockReturnValueOnce(1_000).mockReturnValue(1_060);
+    try {
+      const slowFn = pureParseFn<() => number>(`() => 1 + 2`, { limits: { maxTimeoutMs: 50 } });
+      expect(() => slowFn()).toThrow(expect.objectContaining({ code: "RESOURCE_LIMIT" }));
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 
   it("handles non-cloneable and circular inputs cleanly with PureParseError", () => {
@@ -180,5 +199,46 @@ describe("pureParseFn red-team security suite", () => {
     const input = { a: 1, nested: { b: 2 } };
     const result = fn(input);
     expect(result).toBe(1);
+  });
+
+  it("enforces allowedNamespaces with cache isolation and allowNonFinite guard", () => {
+    expect(() => pureParseFn(`() => 1`, { allowedNamespaces: ["Date"] })).toThrow(
+      expect.objectContaining({ code: "UNSAFE_CONFIG" }),
+    );
+
+    const mathOnly = pureParseFn<(x: number) => number>(`(x) => Math.round(x * Math.PI)`, {
+      allowedNamespaces: ["Math"],
+    });
+    expect(mathOnly(1)).toBe(3);
+
+    expect(() => pureParseFn(`() => JSON.parse("{}")`, { allowedNamespaces: ["Math"] })).toThrow(
+      expect.objectContaining({ code: "DISALLOWED_GLOBAL" }),
+    );
+    expect(() => pureParseFn(`() => Number("1")`, { allowedNamespaces: ["Math"] })).toThrow(
+      expect.objectContaining({ code: "DISALLOWED_GLOBAL" }),
+    );
+    expect(() =>
+      pureParseFn(`() => Number.MAX_SAFE_INTEGER`, { allowedNamespaces: ["Math"] }),
+    ).toThrow(expect.objectContaining({ code: "DISALLOWED_GLOBAL" }));
+    expect(() => pureParseFn(`() => Math.abs(-1)`, { allowedNamespaces: [] })).toThrow(
+      expect.objectContaining({ code: "DISALLOWED_GLOBAL" }),
+    );
+
+    const cache = createPureFnCache();
+    expect(
+      pureParseFn<() => number>(`() => Math.abs(-2)`, { allowedNamespaces: ["Math"], cache })(),
+    ).toBe(2);
+    expect(() => pureParseFn(`() => Math.abs(-2)`, { allowedNamespaces: [], cache })).toThrow(
+      expect.objectContaining({ code: "DISALLOWED_GLOBAL" }),
+    );
+
+    const div = pureParseFn<(a: number, b: number) => number>(`(a, b) => a / b`);
+    expect(() => div(1, 0)).toThrow(expect.objectContaining({ code: "VALIDATION_ERROR" }));
+    const nested = pureParseFn<() => { items: number[] }>(`() => ({ items: [0 / 0] })`);
+    expect(() => nested()).toThrow(expect.objectContaining({ code: "VALIDATION_ERROR" }));
+    const allowed = pureParseFn<(a: number, b: number) => number>(`(a, b) => a / b`, {
+      allowNonFinite: true,
+    });
+    expect(allowed(1, 0)).toBe(Number.POSITIVE_INFINITY);
   });
 });

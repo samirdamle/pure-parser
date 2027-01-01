@@ -1,4 +1,5 @@
 import { PureParseError } from "../errors";
+import type { HostCheckFn } from "../url-hosts";
 
 export type PureCssAtRule = "media" | "supports" | "container" | "keyframes";
 
@@ -8,12 +9,16 @@ export type CssClassAllowlist =
 export interface PureCssLimits {
   /** Maximum input CSS length in UTF-16 code units (default: 50_000) */
   maxCodeLength: number;
+  /** Maximum serialized CSS output length in UTF-16 code units (default: 100_000) */
+  maxOutputLength: number;
   /** Maximum CSS rules including at-rules (default: 500) */
   maxRules: number;
   /** Maximum total declarations across all rules (default: 2_000) */
   maxDeclarations: number;
   /** Maximum selector length per rule (default: 256) */
   maxSelectorLength: number;
+  /** Maximum compound segments and pseudo-selectors per selector (default: 16) */
+  maxSelectorComplexity: number;
   /** Maximum declaration value length (default: 1_000) */
   maxValueLength: number;
   /** Maximum at-rule nesting depth (default: 4) */
@@ -22,9 +27,11 @@ export interface PureCssLimits {
 
 export const DEFAULT_PURE_CSS_LIMITS: Readonly<PureCssLimits> = {
   maxCodeLength: 50_000,
+  maxOutputLength: 100_000,
   maxRules: 500,
   maxDeclarations: 2_000,
   maxSelectorLength: 256,
+  maxSelectorComplexity: 16,
   maxValueLength: 1_000,
   maxNestingDepth: 4,
 };
@@ -250,9 +257,12 @@ export const UNSAFE_CSS_SCHEMES: ReadonlySet<string> = new Set([
 export function resolveCssLimits(partial?: Partial<PureCssLimits>): PureCssLimits {
   const limits: PureCssLimits = {
     maxCodeLength: partial?.maxCodeLength ?? DEFAULT_PURE_CSS_LIMITS.maxCodeLength,
+    maxOutputLength: partial?.maxOutputLength ?? DEFAULT_PURE_CSS_LIMITS.maxOutputLength,
     maxRules: partial?.maxRules ?? DEFAULT_PURE_CSS_LIMITS.maxRules,
     maxDeclarations: partial?.maxDeclarations ?? DEFAULT_PURE_CSS_LIMITS.maxDeclarations,
     maxSelectorLength: partial?.maxSelectorLength ?? DEFAULT_PURE_CSS_LIMITS.maxSelectorLength,
+    maxSelectorComplexity:
+      partial?.maxSelectorComplexity ?? DEFAULT_PURE_CSS_LIMITS.maxSelectorComplexity,
     maxValueLength: partial?.maxValueLength ?? DEFAULT_PURE_CSS_LIMITS.maxValueLength,
     maxNestingDepth: partial?.maxNestingDepth ?? DEFAULT_PURE_CSS_LIMITS.maxNestingDepth,
   };
@@ -331,6 +341,7 @@ export interface ResolvedCssPolicy {
   scope: string | null;
   allowUrls: boolean;
   allowedSchemes: ReadonlySet<string>;
+  hostCheck: HostCheckFn | null;
   allowProtocolRelative: boolean;
   allowImportant: boolean;
   allowAttributeSelectors: boolean;

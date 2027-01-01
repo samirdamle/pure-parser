@@ -117,12 +117,70 @@ describe("pureParseHtml and pureInspectHtml", () => {
     );
   });
 
+  it("enforces limits.maxDepth and limits.maxNodes without void tags leaking depth", () => {
+    expect(() => pureParseHtml("<b>ok</b>", { limits: { maxDepth: 0 } })).toThrow(
+      expect.objectContaining({ code: "UNSAFE_CONFIG" }),
+    );
+    expect(() => pureParseHtml("<b>ok</b>", { limits: { maxNodes: -1 } })).toThrow(
+      expect.objectContaining({ code: "UNSAFE_CONFIG" }),
+    );
+    expect(() =>
+      pureParseHtml("<div><div><p>deep</p></div></div>", { limits: { maxDepth: 2 } }),
+    ).toThrow(expect.objectContaining({ code: "RESOURCE_LIMIT" }));
+    expect(() => pureParseHtml("<p>1</p><p>2</p><p>3</p>", { limits: { maxNodes: 2 } })).toThrow(
+      expect.objectContaining({ code: "RESOURCE_LIMIT" }),
+    );
+    expect(pureParseHtml("<div>a<br><hr>b</div>", { limits: { maxDepth: 2, maxNodes: 4 } })).toBe(
+      "<div>a<br /><hr />b</div>",
+    );
+    expect(pureParseHtml("</div><p>ok</p>", { limits: { maxDepth: 1 } })).toBe("<p>ok</p>");
+  });
+
   it("records disallowed schemes inside disallowed tags and non-href URL attributes", () => {
     const report = pureInspectHtml(`<img src="javascript:alert(1)"><div href="//evil.com">x</div>`);
     expect(report.removedTags).toContain("img");
     expect(report.removedSchemes).toContain("javascript");
     expect(report.removedSchemes).toContain("//");
     expect(report.html).toBe(`<div>x</div>`);
+  });
+
+  it("enforces allowedHosts for HTML links with exact and wildcard subdomains", () => {
+    expect(() => pureParseHtml(`<p>ok</p>`, { allowedHosts: ["*"] })).toThrow(
+      expect.objectContaining({ code: "UNSAFE_CONFIG" }),
+    );
+    expect(() => pureParseHtml(`<p>ok</p>`, { allowedHosts: ["https://example.com"] })).toThrow(
+      expect.objectContaining({ code: "UNSAFE_CONFIG" }),
+    );
+
+    const input = [
+      `<a href="https://EXAMPLE.com/docs">exact</a>`,
+      `<a href="https://cdn.example.com/a">sub</a>`,
+      `<a href="https://evilexample.com/a">spoof</a>`,
+      `<a href="https://example.com@evil.com/a">userinfo</a>`,
+      `<a href="/local">rel</a>`,
+      `<a href="mailto:hi@example.com">mail</a>`,
+    ].join(" ");
+    const report = pureInspectHtml(input, {
+      allowLinks: true,
+      allowedHosts: ["example.com", "*.example.com"],
+    });
+    expect(report.html).toContain(`href="https://EXAMPLE.com/docs"`);
+    expect(report.html).toContain(`href="https://cdn.example.com/a"`);
+    expect(report.html).toContain(`href="/local"`);
+    expect(report.html).toContain(`href="mailto:hi@example.com"`);
+    expect(report.html).not.toContain("evilexample.com");
+    expect(report.html).not.toContain("evil.com");
+    expect(report.removedSchemes).toContain("host:evilexample.com");
+    expect(report.removedSchemes).toContain("host:evil.com");
+    expect(report.changed).toBe(true);
+
+    expect(() =>
+      pureParseHtml(`<a href="https://example.com">root</a>`, {
+        allowLinks: true,
+        allowedHosts: ["*.example.com"],
+        strict: true,
+      }),
+    ).toThrow(expect.objectContaining({ code: "UNSAFE_HTML" }));
   });
 
   it("exposes PureParseError cleanly", () => {

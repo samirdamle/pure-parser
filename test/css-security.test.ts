@@ -165,4 +165,70 @@ describe("pureParseCss red-team security suite", () => {
     ).toThrow(expect.objectContaining({ code: "UNSAFE_CONFIG" }));
     expect(performance.now() - start).toBeLessThan(100);
   });
+
+  it("enforces allowedHosts for CSS url() values", () => {
+    expect(() =>
+      pureParseCss(`.a { color: red; }`, { allowedHosts: [123 as unknown as string] }),
+    ).toThrow(expect.objectContaining({ code: "UNSAFE_CONFIG" }));
+    expect(() => pureParseCss(`.a { color: red; }`, { allowedHosts: ["a.*.example.com"] })).toThrow(
+      expect.objectContaining({ code: "UNSAFE_CONFIG" }),
+    );
+
+    const css = `
+      .ok { background: url("https://cdn.example.com/a.png"); }
+      .proto { background: url("//cdn.example.com/b.png"); }
+      .bad { background: url("https://tracker.evil.com/pixel.png"); }
+      .malformed { background: url("https://"); }
+    `;
+    const report = pureInspectCss(css, {
+      allowUrls: true,
+      allowProtocolRelative: true,
+      allowedHosts: ["*.example.com"],
+    });
+    expect(report.css).toContain("cdn.example.com/a.png");
+    expect(report.css).toContain("//cdn.example.com/b.png");
+    expect(report.css).not.toContain("evil.com");
+    expect(
+      report.removedValues.some((v) => v.reason === "disallowed URL host 'tracker.evil.com'"),
+    ).toBe(true);
+    expect(
+      report.removedValues.some((v) => v.reason === "disallowed URL host 'invalid-host'"),
+    ).toBe(true);
+
+    expect(() =>
+      pureParseCss(`.bad { background: url("https://evil.com/p.png"); }`, {
+        allowUrls: true,
+        allowedHosts: ["example.com"],
+        strict: true,
+      }),
+    ).toThrow(expect.objectContaining({ code: "UNSAFE_CSS" }));
+  });
+
+  it("enforces limits.maxOutputLength and limits.maxSelectorComplexity", () => {
+    expect(() => pureParseCss(`.a { color: red; }`, { limits: { maxOutputLength: 0 } })).toThrow(
+      expect.objectContaining({ code: "UNSAFE_CONFIG" }),
+    );
+    expect(() =>
+      pureParseCss(`.a { color: red; }`, { limits: { maxSelectorComplexity: 0 } }),
+    ).toThrow(expect.objectContaining({ code: "UNSAFE_CONFIG" }));
+
+    expect(() =>
+      pureParseCss(`.a { color: red; } .b { color: blue; }`, {
+        scope: ".very-long-scope-prefix",
+        limits: { maxOutputLength: 40 },
+      }),
+    ).toThrow(expect.objectContaining({ code: "RESOURCE_LIMIT" }));
+
+    const complex = `.a > .b + .c .d:hover::before { color: red; }`;
+    const report = pureInspectCss(`${complex} .ok { color: green; }`, {
+      limits: { maxSelectorComplexity: 4 },
+    });
+    expect(report.removedSelectors).toEqual([".a > .b + .c .d:hover::before"]);
+    expect(report.css).toContain(".ok");
+    expect(report.changed).toBe(true);
+
+    expect(() =>
+      pureParseCss(complex, { limits: { maxSelectorComplexity: 4 }, strict: true }),
+    ).toThrow(expect.objectContaining({ code: "UNSAFE_CSS" }));
+  });
 });

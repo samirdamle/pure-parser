@@ -95,6 +95,8 @@ compiled.report.params; // ["x"]
 |---|---|---|
 | `limits` | See below | Override DoS resource budgets |
 | `allowRandom` | `false` | Permit non-deterministic `Math.random()` |
+| `allowedNamespaces` | `undefined` (all) | Restrict static namespaces (e.g. `["Math"]`) |
+| `allowNonFinite` | `false` | Permit `NaN`, `Infinity`, or `-Infinity` in returned values |
 | `cache` | `undefined` | Optional bounded LRU cache (`createPureFnCache`) for parsed ASTs |
 | `validateArgs` | `undefined` | Runtime validator hook for cloned input arguments |
 | `validateResult` | `undefined` | Runtime validator hook for the isolated return value |
@@ -105,7 +107,9 @@ compiled.report.params; // ["x"]
 |---|---|
 | `maxCodeLength` | `10_000` |
 | `maxAstDepth` | `64` |
+| `maxNodes` | `1_000` |
 | `maxSteps` | `10_000` |
+| `maxTimeoutMs` | `50` |
 | `maxCallDepth` | `16` |
 | `maxArrayLength` | `10_000` |
 | `maxStringLength` | `50_000` |
@@ -142,9 +146,10 @@ const report = pureInspectHtml(`<p>a & b</p><script>evil()</script>`);
 | `allowLinks` | `false` | Allow `<a>` tags with forced `rel="noopener noreferrer nofollow"` |
 | `allowClasses` | `false` | `boolean \| string[] \| RegExp \| (cls, tag) => boolean` |
 | `allowedSchemes` | `["https", "mailto"]` | Allowed URL schemes (`javascript`, `vbscript`, `data`, `file` always blocked) |
+| `allowedHosts` | `undefined` (all) | Hostname allowlist for network URLs (e.g. `["example.com", "*.cdn.example.com"]`) |
 | `allowProtocolRelative` | `false` | Allow `//example.com` URLs |
 | `allowUnsafeTags` | `false` | Explicit opt-in for inherently unsafe tags (`script`, `style`, `svg`, etc.) |
-| `limits` | `{ maxCodeLength: 200_000 }` | Configurable resource limits (`maxCodeLength`) |
+| `limits` | `{ maxCodeLength: 200_000, maxDepth: 32, maxNodes: 1_000 }` | Resource limits (throws `INPUT_TOO_LARGE` / `RESOURCE_LIMIT`) |
 | `strict` | `false` | Throw `PureParseError` (`code: "UNSAFE_HTML"`) on policy violations |
 
 ### Presentation-Only CSS (`pureParseCss` / `pureInspectCss` / `pureParseStyleSheet`)
