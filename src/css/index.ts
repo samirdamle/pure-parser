@@ -324,6 +324,12 @@ export function pureInspectCss(dirtyCss: string, options: PureCssOptions = {}): 
   processContainer(parsed, output, policy, counters, report, 0, false);
 
   const css = output.toString();
+  if (css.length > policy.limits.maxOutputLength) {
+    throw new PureParseError(
+      `CSS output length ${css.length} exceeds limit (${policy.limits.maxOutputLength})`,
+      "RESOURCE_LIMIT",
+    );
+  }
   const changed =
     report.removedAtRules.length > 0 ||
     report.removedSelectors.length > 0 ||
