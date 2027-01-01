@@ -6,6 +6,7 @@ import {
   runSafe,
   type SourceLocation,
 } from "../errors";
+import { compileHostAllowlist } from "../url-hosts";
 import {
   buildCssClassPredicate,
   type CssClassAllowlist,
@@ -32,6 +33,8 @@ export interface PureCssOptions {
   allowUrls?: boolean;
   /** Allowed URL schemes when allowUrls is true (default: ["https"]) */
   allowedSchemes?: string[];
+  /** Optional hostname allowlist for url() values when allowUrls is true */
+  allowedHosts?: readonly string[];
   /** Allow protocol-relative URLs when allowUrls is true (default: false) */
   allowProtocolRelative?: boolean;
   /** Allow !important declarations (default: false) */
@@ -108,6 +111,7 @@ function resolveCssPolicy(options: PureCssOptions): ResolvedCssPolicy {
     scope,
     allowUrls: Boolean(options.allowUrls),
     allowedSchemes,
+    hostCheck: compileHostAllowlist(options.allowedHosts),
     allowProtocolRelative: Boolean(options.allowProtocolRelative),
     allowImportant: Boolean(options.allowImportant),
     allowAttributeSelectors: Boolean(options.allowAttributeSelectors),

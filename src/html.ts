@@ -7,6 +7,7 @@ import {
   runSafe,
   type SourceLocation,
 } from "./errors";
+import { compileHostAllowlist } from "./url-hosts";
 
 export type ClassAllowlist =
   boolean | readonly string[] | RegExp | ((className: string, tag: string) => boolean);
@@ -35,6 +36,8 @@ export interface PureHtmlOptions {
   allowClasses?: ClassAllowlist;
   /** Allowed URL schemes for links (default: ["https", "mailto"]) */
   allowedSchemes?: string[];
+  /** Optional hostname allowlist for network URLs (e.g. ["example.com", "*.cdn.example.com"]) */
+  allowedHosts?: readonly string[];
   /** Allow protocol-relative URLs like //example.com (default: false) */
   allowProtocolRelative?: boolean;
   /** Explicitly opt in to inherently unsafe tags in allowedTags (default: false) */
@@ -234,6 +237,7 @@ function resolveHtmlPolicy(options: PureHtmlOptions) {
   }
 
   const classPredicate = buildClassPredicate(options.allowClasses);
+  const hostCheck = compileHostAllowlist(options.allowedHosts);
   const allowedTagSet = new Set(tags);
   const allowedSchemeSet = new Set(schemes);
 
@@ -247,6 +251,7 @@ function resolveHtmlPolicy(options: PureHtmlOptions) {
     schemes,
     allowedSchemeSet,
     classPredicate,
+    hostCheck,
   };
 }
 
@@ -355,6 +360,12 @@ export function pureInspectHtml(dirtyHtml: string, options: PureHtmlOptions = {}
               if (badScheme) {
                 removedSchemes.push(badScheme);
                 removedAttributes.push({ tag, attribute: attr });
+              } else if (policy.hostCheck) {
+                const badHost = policy.hostCheck(normalizeUrlForSchemeCheck(attrVal));
+                if (badHost) {
+                  removedSchemes.push(`host:${badHost}`);
+                  removedAttributes.push({ tag, attribute: attr });
+                }
               }
               continue;
             }
@@ -420,7 +431,9 @@ export function pureInspectHtml(dirtyHtml: string, options: PureHtmlOptions = {}
           nextAttribs.href,
           policy.allowedSchemeSet,
           policy.allowProtocolRelative,
-        ) === null
+        ) === null &&
+        (!policy.hostCheck ||
+          policy.hostCheck(normalizeUrlForSchemeCheck(nextAttribs.href)) === null)
       ) {
         nextAttribs.rel = LINK_REL;
       } else {

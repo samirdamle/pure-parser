@@ -142,6 +142,7 @@ const report = pureInspectHtml(`<p>a & b</p><script>evil()</script>`);
 | `allowLinks` | `false` | Allow `<a>` tags with forced `rel="noopener noreferrer nofollow"` |
 | `allowClasses` | `false` | `boolean \| string[] \| RegExp \| (cls, tag) => boolean` |
 | `allowedSchemes` | `["https", "mailto"]` | Allowed URL schemes (`javascript`, `vbscript`, `data`, `file` always blocked) |
+| `allowedHosts` | `undefined` (all) | Hostname allowlist for network URLs (e.g. `["example.com", "*.cdn.example.com"]`) |
 | `allowProtocolRelative` | `false` | Allow `//example.com` URLs |
 | `allowUnsafeTags` | `false` | Explicit opt-in for inherently unsafe tags (`script`, `style`, `svg`, etc.) |
 | `limits` | `{ maxCodeLength: 200_000, maxDepth: 32, maxNodes: 1_000 }` | Resource limits (throws `INPUT_TOO_LARGE` / `RESOURCE_LIMIT`) |
