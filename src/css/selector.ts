@@ -161,6 +161,77 @@ function isSingleSelectorSafe(selector: string, policy: ResolvedCssPolicy): bool
   return true;
 }
 
+function measureSelectorComplexity(selector: string): number {
+  const trimmed = selector.trim();
+  if (!trimmed) {
+    return 0;
+  }
+  let complexity = 1;
+  let pendingCombinator = false;
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  let quote: string | null = null;
+
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const ch = trimmed[i]!;
+    if (quote) {
+      if (ch === "\\" && i + 1 < trimmed.length) {
+        i += 1;
+      } else if (ch === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "(") {
+      parenDepth += 1;
+      continue;
+    }
+    if (ch === ")" && parenDepth > 0) {
+      parenDepth -= 1;
+      continue;
+    }
+    if (ch === "[") {
+      bracketDepth += 1;
+      continue;
+    }
+    if (ch === "]" && bracketDepth > 0) {
+      bracketDepth -= 1;
+      continue;
+    }
+    if (parenDepth > 0 || bracketDepth > 0) {
+      continue;
+    }
+    if (
+      ch === " " ||
+      ch === "\t" ||
+      ch === "\n" ||
+      ch === "\r" ||
+      ch === ">" ||
+      ch === "+" ||
+      ch === "~"
+    ) {
+      pendingCombinator = true;
+      continue;
+    }
+    if (pendingCombinator) {
+      complexity += 1;
+      pendingCombinator = false;
+    }
+    if (ch === ":") {
+      complexity += 1;
+      if (trimmed[i + 1] === ":") {
+        i += 1;
+      }
+    }
+  }
+
+  return complexity;
+}
+
 export function sanitizeSelectorList(
   rawSelector: string,
   policy: ResolvedCssPolicy,
@@ -177,7 +248,10 @@ export function sanitizeSelectorList(
       );
     }
 
-    if (!isSingleSelectorSafe(part, policy)) {
+    if (
+      measureSelectorComplexity(part) > policy.limits.maxSelectorComplexity ||
+      !isSingleSelectorSafe(part, policy)
+    ) {
       removed.push(part);
       continue;
     }
