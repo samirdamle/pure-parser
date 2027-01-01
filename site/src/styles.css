@@ -184,7 +184,7 @@ textarea,
 
 /* Hero */
 .hero {
-  padding: 38px 0 22px;
+  padding: 36px 0 28px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -407,9 +407,9 @@ textarea,
 
 .presets-groups {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 14px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
 }
 
 .presets-title {
@@ -419,10 +419,10 @@ textarea,
 }
 
 .preset-group {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: 7px 8px;
 }
 
 .presets-label {
@@ -518,6 +518,11 @@ textarea,
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.pane-header.inline-badge {
+  justify-content: flex-start;
+  gap: 10px;
 }
 
 .header-actions {
