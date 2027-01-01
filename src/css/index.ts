@@ -1,5 +1,11 @@
 import postcss, { type AtRule, type ChildNode, type Container, type Rule } from "postcss";
-import { PureParseError, type PureParseResult, runSafe } from "../errors";
+import {
+  PureParseError,
+  type PureParseErrorCode,
+  type PureParseResult,
+  runSafe,
+  type SourceLocation,
+} from "../errors";
 import {
   buildCssClassPredicate,
   type CssClassAllowlist,
@@ -277,7 +283,7 @@ function processContainer(
   }
 }
 
-export function inspectPureCss(dirtyCss: string, options: PureCssOptions = {}): PureCssReport {
+export function pureInspectCss(dirtyCss: string, options: PureCssOptions = {}): PureCssReport {
   if (typeof dirtyCss !== "string") {
     throw new PureParseError("CSS input must be a string", "INVALID_INPUT");
   }
@@ -327,8 +333,8 @@ export function inspectPureCss(dirtyCss: string, options: PureCssOptions = {}): 
   };
 }
 
-export function parsePureCss(dirtyCss: string, options: PureCssOptions = {}): string {
-  const report = inspectPureCss(dirtyCss, options);
+export function pureParseCss(dirtyCss: string, options: PureCssOptions = {}): string {
+  const report = pureInspectCss(dirtyCss, options);
   if (options.strict && report.changed) {
     throw new PureParseError(
       "CSS input contained disallowed at-rules, selectors, properties, or values",
@@ -338,15 +344,18 @@ export function parsePureCss(dirtyCss: string, options: PureCssOptions = {}): st
   return report.css;
 }
 
-export function safeParsePureCss(
+export type { PureParseErrorCode, PureParseResult, SourceLocation };
+export { PureParseError };
+
+export function safePureParseCss(
   dirtyCss: string,
   options: PureCssOptions = {},
 ): PureParseResult<string> {
-  return runSafe(() => parsePureCss(dirtyCss, options));
+  return runSafe(() => pureParseCss(dirtyCss, options));
 }
 
-export function parsePureStyleSheet(dirtyCss: string, options: PureCssOptions = {}): CSSStyleSheet {
-  const safeCss = parsePureCss(dirtyCss, options);
+export function pureParseStyleSheet(dirtyCss: string, options: PureCssOptions = {}): CSSStyleSheet {
+  const safeCss = pureParseCss(dirtyCss, options);
   if (
     typeof CSSStyleSheet !== "function" ||
     typeof CSSStyleSheet.prototype?.replaceSync !== "function"

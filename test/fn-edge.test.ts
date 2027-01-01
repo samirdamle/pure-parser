@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { inspectPureFn, PureParseError, parsePureFn, pureParser } from "../src";
+import { PureParseError, pureInspectFn, pureParseFn, pureParser } from "../src";
 
-describe("parsePureFn ergonomics, inspection, and edge cases", () => {
+describe("pureParseFn ergonomics, inspection, and edge cases", () => {
   it("supports default parameters and destructuring defaults", () => {
-    const greet = parsePureFn<(name?: string, greeting?: string) => string>(
+    const greet = pureParseFn<(name?: string, greeting?: string) => string>(
       `(name = "world", greeting = "Hello " + name) => greeting`,
     );
     expect(greet()).toBe("Hello world");
     expect(greet("Ada")).toBe("Hello Ada");
     expect(greet("Ada", "Hi")).toBe("Hi");
 
-    const fromObj = parsePureFn<(cfg?: { host?: string; port?: number }) => string>(
+    const fromObj = pureParseFn<(cfg?: { host?: string; port?: number }) => string>(
       `({ host = "localhost", port = 3000 } = {}) => \`\${host}:\${port}\``,
     );
     expect(fromObj()).toBe("localhost:3000");
@@ -18,17 +18,17 @@ describe("parsePureFn ergonomics, inspection, and edge cases", () => {
   });
 
   it("supports rest parameters and array/object rest destructuring", () => {
-    const sumRest = parsePureFn<(first: number, ...rest: number[]) => number>(
+    const sumRest = pureParseFn<(first: number, ...rest: number[]) => number>(
       `(first, ...rest) => rest.reduce((acc, n) => acc + n, first)`,
     );
     expect(sumRest(10, 1, 2, 3)).toBe(16);
 
-    const splitArr = parsePureFn<(items: number[]) => { head: number; tail: number[] }>(
+    const splitArr = pureParseFn<(items: number[]) => { head: number; tail: number[] }>(
       `([head, ...tail]) => ({ head, tail })`,
     );
     expect(splitArr([1, 2, 3, 4])).toEqual({ head: 1, tail: [2, 3, 4] });
 
-    const omitKey = parsePureFn<
+    const omitKey = pureParseFn<
       (obj: { secret: string; a: number; b: number }) => Record<string, unknown>
     >(`({ secret, ...publicFields }) => ({ ...publicFields, hadSecret: Boolean(secret) })`);
     expect(omitKey({ secret: "x", a: 1, b: 2 })).toEqual({ a: 1, b: 2, hadSecret: true });
@@ -45,13 +45,13 @@ describe("parsePureFn ergonomics, inspection, and edge cases", () => {
     expect(report.astDepth).toBeGreaterThan(0);
     expect(report.nodeCount).toBeGreaterThan(5);
 
-    const randomReport = inspectPureFn(`() => Math.random()`, { allowRandom: true });
+    const randomReport = pureInspectFn(`() => Math.random()`, { allowRandom: true });
     expect(randomReport.usesRandom).toBe(true);
     expect(randomReport.usedNamespaces).toEqual(["Math"]);
   });
 
   it("covers array, string, number, and object edge cases", () => {
-    const fn = parsePureFn<() => Record<string, unknown>>(`
+    const fn = pureParseFn<() => Record<string, unknown>>(`
       () => ({
         arrFromEmptyLike: Array.from({ length: -5 }),
         arrFromNoMap: Array.from({ length: 2, "0": "a", "1": "b" }),
@@ -116,69 +116,69 @@ describe("parsePureFn ergonomics, inspection, and edge cases", () => {
   });
 
   it("throws structured PureParseError on invalid builtin arguments", () => {
-    expect(() => parsePureFn(`() => [].reduce((a, b) => a + b)`)()).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => [].reduceRight((a, b) => a + b)`)()).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => [1].map(123)`)()).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => Array.from(123)`)()).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => Array.from([1], 123)`)()).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => Object.fromEntries(123)`)()).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => Object.fromEntries([["onlyKey"]])`)()).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => Object.keys(123)`)()).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => JSON.parse("{bad")`)()).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => "a".repeat(-1)`)()).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => "a".includes(123)`)()).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => (1).toFixed(200)`)()).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => (1).toPrecision(0)`)()).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => (1).toUpperCase()`)()).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => "a".map((x) => x)`)()).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => [1].toUpperCase()`)()).toThrow(PureParseError);
-    expect(() => parsePureFn<(x: unknown) => unknown>(`([a]) => a`)(123)).toThrow(PureParseError);
-    expect(() => parsePureFn<(x: unknown) => unknown>(`({ a }) => a`)(123)).toThrow(PureParseError);
-    expect(() => parsePureFn<(x: unknown) => unknown>(`(x) => x.a`)(null)).toThrow(PureParseError);
-    expect(() => parsePureFn<(x: unknown) => unknown>(`(x) => [...x]`)(123)).toThrow(
+    expect(() => pureParseFn(`() => [].reduce((a, b) => a + b)`)()).toThrow(PureParseError);
+    expect(() => pureParseFn(`() => [].reduceRight((a, b) => a + b)`)()).toThrow(PureParseError);
+    expect(() => pureParseFn(`() => [1].map(123)`)()).toThrow(PureParseError);
+    expect(() => pureParseFn(`() => Array.from(123)`)()).toThrow(PureParseError);
+    expect(() => pureParseFn(`() => Array.from([1], 123)`)()).toThrow(PureParseError);
+    expect(() => pureParseFn(`() => Object.fromEntries(123)`)()).toThrow(PureParseError);
+    expect(() => pureParseFn(`() => Object.fromEntries([["onlyKey"]])`)()).toThrow(PureParseError);
+    expect(() => pureParseFn(`() => Object.keys(123)`)()).toThrow(PureParseError);
+    expect(() => pureParseFn(`() => JSON.parse("{bad")`)()).toThrow(PureParseError);
+    expect(() => pureParseFn(`() => "a".repeat(-1)`)()).toThrow(PureParseError);
+    expect(() => pureParseFn(`() => "a".includes(123)`)()).toThrow(PureParseError);
+    expect(() => pureParseFn(`() => (1).toFixed(200)`)()).toThrow(PureParseError);
+    expect(() => pureParseFn(`() => (1).toPrecision(0)`)()).toThrow(PureParseError);
+    expect(() => pureParseFn(`() => (1).toUpperCase()`)()).toThrow(PureParseError);
+    expect(() => pureParseFn(`() => "a".map((x) => x)`)()).toThrow(PureParseError);
+    expect(() => pureParseFn(`() => [1].toUpperCase()`)()).toThrow(PureParseError);
+    expect(() => pureParseFn<(x: unknown) => unknown>(`([a]) => a`)(123)).toThrow(PureParseError);
+    expect(() => pureParseFn<(x: unknown) => unknown>(`({ a }) => a`)(123)).toThrow(PureParseError);
+    expect(() => pureParseFn<(x: unknown) => unknown>(`(x) => x.a`)(null)).toThrow(PureParseError);
+    expect(() => pureParseFn<(x: unknown) => unknown>(`(x) => [...x]`)(123)).toThrow(
       PureParseError,
     );
-    expect(() => parsePureFn<(x: unknown) => unknown>(`(x) => ({ ...x })`)(123)).toThrow(
+    expect(() => pureParseFn<(x: unknown) => unknown>(`(x) => ({ ...x })`)(123)).toThrow(
       PureParseError,
     );
-    expect(() => parsePureFn<(x: unknown) => unknown>(`(x) => Math.max(...x)`)(123)).toThrow(
+    expect(() => pureParseFn<(x: unknown) => unknown>(`(x) => Math.max(...x)`)(123)).toThrow(
       PureParseError,
     );
-    expect(() => parsePureFn(`() => { const x = 1; const x = 2; return x; }`)).toThrow(
+    expect(() => pureParseFn(`() => { const x = 1; const x = 2; return x; }`)).toThrow(
       PureParseError,
     );
     expect(() =>
-      parsePureFn(`() => Math.max(1, 2)`, { limits: { maxCallDepth: 1 } })(),
+      pureParseFn(`() => Math.max(1, 2)`, { limits: { maxCallDepth: 1 } })(),
     ).not.toThrow();
     expect(() =>
-      parsePureFn(`() => [1].map((x) => [x].map((y) => y))`, { limits: { maxCallDepth: 2 } })(),
+      pureParseFn(`() => [1].map((x) => [x].map((y) => y))`, { limits: { maxCallDepth: 2 } })(),
     ).toThrow(expect.objectContaining({ code: "RESOURCE_LIMIT" }));
   });
 
   it("blocks disallowed patterns and validation corner cases", () => {
-    expect(() => parsePureFn(`({ [a]: b }) => b`)).toThrow(PureParseError);
-    expect(() => parsePureFn(`(a = 1) => 1n`)).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => [1, , 2]`)).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => Math["PI"]`)).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => (x => x)()`)).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => foo(1)`)).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => String(x => x)`)()).toThrow(PureParseError);
-    expect(() => parsePureFn(`() => (x => x) + 1`)()).toThrow(PureParseError);
-    expect(parsePureFn(`() => typeof (x => x)`)()).toBe("function");
+    expect(() => pureParseFn(`({ [a]: b }) => b`)).toThrow(PureParseError);
+    expect(() => pureParseFn(`(a = 1) => 1n`)).toThrow(PureParseError);
+    expect(() => pureParseFn(`() => [1, , 2]`)).toThrow(PureParseError);
+    expect(() => pureParseFn(`() => Math["PI"]`)).toThrow(PureParseError);
+    expect(() => pureParseFn(`() => (x => x)()`)).toThrow(PureParseError);
+    expect(() => pureParseFn(`() => foo(1)`)).toThrow(PureParseError);
+    expect(() => pureParseFn(`() => String(x => x)`)()).toThrow(PureParseError);
+    expect(() => pureParseFn(`() => (x => x) + 1`)()).toThrow(PureParseError);
+    expect(pureParseFn(`() => typeof (x => x)`)()).toBe("function");
     expect(() =>
-      parsePureFn<(x: unknown) => unknown>(`(x) => x`, { limits: { maxObjectKeys: 1 } })({
+      pureParseFn<(x: unknown) => unknown>(`(x) => x`, { limits: { maxObjectKeys: 1 } })({
         a: 1,
         b: 2,
       }),
     ).toThrow(expect.objectContaining({ code: "RESOURCE_LIMIT" }));
     expect(() =>
-      parsePureFn<(x: unknown) => unknown>(`(x) => x`, { limits: { maxArrayLength: 1 } })([1, 2]),
+      pureParseFn<(x: unknown) => unknown>(`(x) => x`, { limits: { maxArrayLength: 1 } })([1, 2]),
     ).toThrow(expect.objectContaining({ code: "RESOURCE_LIMIT" }));
     expect(() =>
-      parsePureFn<(x: unknown) => unknown>(`(x) => x`, { limits: { maxStringLength: 2 } })("abcd"),
+      pureParseFn<(x: unknown) => unknown>(`(x) => x`, { limits: { maxStringLength: 2 } })("abcd"),
     ).toThrow(expect.objectContaining({ code: "RESOURCE_LIMIT" }));
     expect(() =>
-      parsePureFn<(x: unknown) => unknown>(`(x) => x`, { limits: { maxAstDepth: 1 } })({
+      pureParseFn<(x: unknown) => unknown>(`(x) => x`, { limits: { maxAstDepth: 1 } })({
         a: { b: { c: 1 } },
       }),
     ).toThrow(expect.objectContaining({ code: "RESOURCE_LIMIT" }));

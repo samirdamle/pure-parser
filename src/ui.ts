@@ -1,7 +1,7 @@
-import { inspectPureCss, type PureCssOptions, type PureCssReport, parsePureCss } from "./css/index";
+import { type PureCssOptions, type PureCssReport, pureInspectCss, pureParseCss } from "./css/index";
 import { type PureParseResult, runSafe } from "./errors";
-import { inspectPureFn, type PureFnOptions, type PureFnReport, parsePureFn } from "./fn/index";
-import { inspectPureHtml, type PureHtmlOptions, type PureHtmlReport, parsePureHtml } from "./html";
+import { type PureFnOptions, type PureFnReport, pureInspectFn, pureParseFn } from "./fn/index";
+import { type PureHtmlOptions, type PureHtmlReport, pureInspectHtml, pureParseHtml } from "./html";
 
 export interface PureUiInput {
   html?: string;
@@ -59,38 +59,38 @@ function buildCssOptions(options: PureUiOptions): PureCssOptions {
   };
 }
 
-export function inspectPureUi(input: PureUiInput, options: PureUiOptions = {}): PureUiReport {
+export function pureInspectUi(input: PureUiInput, options: PureUiOptions = {}): PureUiReport {
   const html =
-    input.html !== undefined ? inspectPureHtml(input.html, buildHtmlOptions(options)) : undefined;
+    input.html !== undefined ? pureInspectHtml(input.html, buildHtmlOptions(options)) : undefined;
   const css =
-    input.css !== undefined ? inspectPureCss(input.css, buildCssOptions(options)) : undefined;
-  const fn = input.fn !== undefined ? inspectPureFn(input.fn, options.fn) : undefined;
+    input.css !== undefined ? pureInspectCss(input.css, buildCssOptions(options)) : undefined;
+  const fn = input.fn !== undefined ? pureInspectFn(input.fn, options.fn) : undefined;
   const changed = Boolean(html?.changed || css?.changed);
 
   return { html, css, fn, changed };
 }
 
-export function parsePureUi<
+export function pureParseUi<
   T extends (...args: never[]) => unknown = (...args: never[]) => unknown,
 >(input: PureUiInput, options: PureUiOptions<Parameters<T>, ReturnType<T>> = {}): PureUiResult<T> {
   const html =
     input.html !== undefined
-      ? parsePureHtml(input.html, buildHtmlOptions(options as PureUiOptions))
+      ? pureParseHtml(input.html, buildHtmlOptions(options as PureUiOptions))
       : undefined;
   const css =
     input.css !== undefined
-      ? parsePureCss(input.css, buildCssOptions(options as PureUiOptions))
+      ? pureParseCss(input.css, buildCssOptions(options as PureUiOptions))
       : undefined;
-  const fn = input.fn !== undefined ? parsePureFn<T>(input.fn, options.fn) : undefined;
+  const fn = input.fn !== undefined ? pureParseFn<T>(input.fn, options.fn) : undefined;
 
   return { html, css, fn };
 }
 
-export function safeParsePureUi<
+export function safePureParseUi<
   T extends (...args: never[]) => unknown = (...args: never[]) => unknown,
 >(
   input: PureUiInput,
   options: PureUiOptions<Parameters<T>, ReturnType<T>> = {},
 ): PureParseResult<PureUiResult<T>> {
-  return runSafe(() => parsePureUi<T>(input, options));
+  return runSafe(() => pureParseUi<T>(input, options));
 }

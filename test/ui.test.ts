@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { inspectPureUi, parsePureUi, pureParser } from "../src";
+import { pureInspectUi, pureParser, pureParseUi } from "../src";
 
-describe("parsePureUi and inspectPureUi", () => {
+describe("pureParseUi and pureInspectUi", () => {
   it("parses html, css, and fn together with shared class allowlist and scope", () => {
     const ui = pureParser.ui<(price: number) => number>(
       {
@@ -21,7 +21,7 @@ describe("parsePureUi and inspectPureUi", () => {
   });
 
   it("inspects partial bundles and reports changed status", () => {
-    const report = inspectPureUi(
+    const report = pureInspectUi(
       {
         html: `<p class="ok">Hi</p>`,
         css: `.ok { color: green; position: fixed; }`,
@@ -34,19 +34,19 @@ describe("parsePureUi and inspectPureUi", () => {
     expect(report.css?.removedProperties).toHaveLength(1);
     expect(report.fn?.params).toEqual(["x"]);
 
-    const emptyReport = inspectPureUi({});
+    const emptyReport = pureInspectUi({});
     expect(emptyReport).toEqual({ html: undefined, css: undefined, fn: undefined, changed: false });
 
-    const emptyResult = parsePureUi({});
+    const emptyResult = pureParseUi({});
     expect(emptyResult).toEqual({ html: undefined, css: undefined, fn: undefined });
   });
 
   it("propagates strict mode to both HTML and CSS", () => {
-    expect(() => parsePureUi({ html: `<p>ok</p><script>x()</script>` }, { strict: true })).toThrow(
+    expect(() => pureParseUi({ html: `<p>ok</p><script>x()</script>` }, { strict: true })).toThrow(
       expect.objectContaining({ code: "UNSAFE_HTML" }),
     );
 
-    expect(() => parsePureUi({ css: `.ok { position: fixed; }` }, { strict: true })).toThrow(
+    expect(() => pureParseUi({ css: `.ok { position: fixed; }` }, { strict: true })).toThrow(
       expect.objectContaining({ code: "UNSAFE_CSS" }),
     );
   });
