@@ -17,6 +17,11 @@ This project follows [Semantic Versioning](https://semver.org/).
 - Non-throwing `PureParseResult<T>` helpers across all entry points: `safePureParseFn`, `safePureCompileFn`, `safePureParseHtml`, `safePureParseCss`, and `safePureParseUi` (plus `pureParser.safe*` methods).
 - Named immutable policy presets and override helpers: `HTML_POLICY_PRESETS` (`strict`, `markdown`, `card`, `email`) + `createHtmlPolicy`, and `CSS_POLICY_PRESETS` (`strict`, `card`, `email`) + `createCssPolicy`.
 - Re-exported `PureParseError`, `PureParseErrorCode`, `PureParseResult`, and `SourceLocation` from `/fn`, `/html`, and `/css` subpath entry points (matching root class identity).
+- Added HTML DOM DoS caps: `PureHtmlLimits.maxDepth` (default `32`) and `PureHtmlLimits.maxNodes` (default `1_000`) with void-tag tracking (`#91`).
+- Added `allowedHosts` hostname allowlist (exact and `*.domain` wildcards) to `PureHtmlOptions` and `PureCssOptions` via shared zero-dependency `src/url-hosts.ts` (`#92`).
+- Added CSS DoS caps: `PureCssLimits.maxOutputLength` (default `100_000`) and `PureCssLimits.maxSelectorComplexity` (default `16`, linear-time counter) (`#93`).
+- Added JS DoS caps: `PureFnLimits.maxNodes` (default `1_000`) and `PureFnLimits.maxTimeoutMs` (default `50`), isolated in AST cache keys (`#94`).
+- Added `PureFnOptions.allowedNamespaces` (with cache-key isolation) and `PureFnOptions.allowNonFinite` (default `false`) (`#95`).
 - `npm run verify:pkg` (`publint && attw --pack . --profile node16`) wired into CI and `prepublishOnly`.
 - `.github/workflows/release.yml` for tag-triggered (`v*`) npm publishing with `--provenance --access public` on Node 24.
 - `.github/workflows/codeql.yml` for weekly and PR CodeQL `security-extended` scans.
@@ -30,6 +35,8 @@ This project follows [Semantic Versioning](https://semver.org/).
 ### Fixed
 - Fixed `package.json` `exports` to use separate `import` (`*.d.ts` + `*.js`) and `require` (`*.d.cts` + `*.cjs`) conditions across `.`, `/fn`, `/html`, and `/css` (eliminating `Masquerading as ESM` errors in `publint` and `attw`).
 - Fixed missing `favicon.ico` 404 console error on GitHub Pages.
+- Fixed ReDoS regex in `src/css/selector.ts` `validateScopeSelector` and `site/src/highlight.ts` template literal tokenizer.
+- Replaced `innerHTML` with DOM fragment rendering (`buildHighlightFragment`) for live code highlighting in `site/src/main.ts`.
 
 ## [0.4.2] - 2026-12-26
 
