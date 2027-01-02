@@ -15,7 +15,7 @@ import {
   explainHtmlReport,
   type RemovalNote,
 } from "./explain";
-import { type HighlightLang, highlightCode } from "./highlight";
+import { buildHighlightFragment, type HighlightLang, highlightCode } from "./highlight";
 import { CSS_PRESETS, FN_PRESETS, HTML_PRESETS, UI_PRESETS } from "./presets";
 import "./styles.css";
 
@@ -1090,7 +1090,7 @@ function bindEvents(): void {
       const value = el.value;
       if (hlEl && hlLang) {
         const trailing = value.endsWith("\n") ? `${value} ` : value;
-        hlEl.innerHTML = highlightCode(trailing, hlLang);
+        hlEl.replaceChildren(buildHighlightFragment(trailing, hlLang));
         hlEl.scrollTop = el.scrollTop;
         hlEl.scrollLeft = el.scrollLeft;
       }
